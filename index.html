@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#000000" />
+  <title>BB Go</title>
+  <link rel="icon" type="image/png" href="assets/bb-go-icon-512.png" />
+  <link rel="apple-touch-icon" href="assets/bb-go-icon-512.png" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #000; color: #fff; min-height: 100vh; display: flex; justify-content: center; }
+    .app-shell { width: 100%; max-width: 440px; min-height: 100vh; background: #09090d; display: flex; flex-direction: column; position: relative; }
+    .splash { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 50; }
+    .splash img { width: 128px; height: 128px; border-radius: 28px; object-fit: cover; box-shadow: 0 0 30px rgba(120, 90, 255, 0.45); }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    .btn-ghost { background: #181822; color: #e4e4e7; border: 1px solid #2a2a38; }
+    .top-bar { padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1b1b26; }
+    .brand-row { display: flex; align-items: center; gap: 10px; }
+    .brand-row img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+    .content { flex: 1; padding: 16px; padding-bottom: 84px; }
+    .card { background: #12121a; border: 1px solid #222230; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .auth-box { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c2c3d; background: #0c0c12; color: #fff; }
+    .msg { font-size: 13px; color: #93c5fd; min-height: 18px; }
+    .bottom-nav { position: fixed; bottom: 0; width: 100%; max-width: 440px; background: #0d0d14; border-top: 1px solid #1f1f2c; display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 0; }
+    .nav-btn { background: none; border: none; color: #a1a1aa; font-size: 13px; font-weight: 600; padding: 6px; cursor: pointer; }
+    .nav-btn.active { color: #fff; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="splashScreen" class="splash">
+    <img src="assets/bb-go-icon-512.png" alt="BB Go Logo" />
+    <h2>BB Go</h2>
+    <p style="font-size:13px;color:#a1a1aa;">কালো ব্যাকগ্রাউন্ড স্প্ল্যাশ ওয়াটারমার্ক স্ক্রিন</p>
+    <button class="btn" id="enterAppBtn">অ্যাপে প্রবেশ করুন</button>
+  </div>
+
+  <div class="app-shell">
+    <div class="top-bar">
+      <div class="brand-row">
+        <img src="assets/bb-go-icon-512.png" alt="BB Go" />
+        <strong>BB Go</strong>
+      </div>
+      <span id="statusBadge" style="font-size:12px;color:#a1a1aa;">Guest</span>
+    </div>
+
+    <div class="content">
+      <div class="card">
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button class="btn" id="showLoginBtn">লগইন</button>
+          <button class="btn btn-ghost" id="showSignupBtn">সাইন-আপ</button>
+        </div>
+        <div class="auth-box">
+          <input id="authEmail" type="email" placeholder="জিমেইল লিখুন" />
+          <input id="authPhone" type="text" placeholder="ফোন নম্বর লিখুন" />
+          <input id="authPassword" type="password" placeholder="পাসওয়ার্ড লিখুন" />
+          <button class="btn" id="submitAuthBtn">লগইন করুন</button>
+          <div id="authMessage" class="msg"></div>
+        </div>
+      </div>
+
+      <div id="tab-home" class="card">
+        <h3>Home</h3>
+        <p style="font-size:13px;color:#a1a1aa;margin-top:6px;">BB Go মূল হোম স্ক্রিন ও ওয়াটারমার্ক স্প্ল্যাশ ফ্লো সক্রিয়।</p>
+      </div>
+
+      <div id="tab-feed" class="card hidden">
+        <h3>Feed</h3>
+        <p style="font-size:13px;color:#a1a1aa;margin-top:6px;">ভিডিও ফিড ও ডাউনলোড প্রোগ্রেস (০%–১০০%) সেকশন।</p>
+      </div>
+
+      <div id="tab-create" class="card hidden">
+        <h3>Create (+)</h3>
+        <p style="font-size:13px;color:#a1a1aa;margin-top:6px;">Reels, 24h Story, Post এবং Long Video অপশন।</p>
+      </div>
+
+      <div id="tab-profile" class="card hidden">
+        <h3>Profile</h3>
+        <p style="font-size:13px;color:#a1a1aa;margin-top:6px;">সেটিংস থেকে সঠিক ফোন নম্বর দিলে ইমেইল, নম্বর ও পাসওয়ার্ড দেখাবে।</p>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+          <input id="verifyPhoneInput" type="text" placeholder="তথ্য দেখতে নিবন্ধিত ফোন নম্বর দিন" />
+          <button class="btn btn-ghost" id="revealCredsBtn">ফোন নম্বর যাচাই করে তথ্য দেখুন</button>
+          <div id="revealedCredsBox" class="msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="tab-home">Home</button>
+      <button class="nav-btn" data-tab="tab-feed">Feed</button>
+      <button class="nav-btn" data-tab="tab-create">+</button>
+      <button class="nav-btn" data-tab="tab-profile">Profile</button>
+    </nav>
+  </div>
+
+  <script>
+    const splash = document.getElementById("splashScreen");
+    document.getElementById("enterAppBtn").addEventListener("click", () => splash.classList.add("hidden"));
+
+    let mode = "login";
+    let currentUser = null;
+    const accounts = [];
+    const authMessage = document.getElementById("authMessage");
+    const statusBadge = document.getElementById("statusBadge");
+    const submitAuthBtn = document.getElementById("submitAuthBtn");
+
+    document.getElementById("showLoginBtn").addEventListener("click", () => {
+      mode = "login";
+      submitAuthBtn.textContent = "লগইন করুন";
+      authMessage.textContent = "লগইন মোড চালু";
+    });
+
+    document.getElementById("showSignupBtn").addEventListener("click", () => {
+      mode = "signup";
+      submitAuthBtn.textContent = "সাইন-আপ করুন";
+      authMessage.textContent = "নতুন অ্যাকাউন্ট খুলতে সব তথ্য নতুন দিন";
+    });
+
+    submitAuthBtn.addEventListener("click", () => {
+      const email = document.getElementById("authEmail").value.trim().toLowerCase();
+      const phone = document.getElementById("authPhone").value.trim();
+      const password = document.getElementById("authPassword").value.trim();
+
+      if (!email || !phone || !password) {
+        authMessage.textContent = "জিমেইল, ফোন নম্বর ও পাসওয়ার্ড—সবগুলো দিন";
+        return;
+      }
+
+      if (mode === "signup") {
+        if (accounts.some(a => a.email === email)) {
+          authMessage.textContent = "এই জিমেইল দিয়ে আগে অ্যাকাউন্ট খোলা হয়েছে";
+          return;
+        }
+        if (accounts.some(a => a.phone === phone)) {
+          authMessage.textContent = "এই ফোন নম্বর দিয়ে আগে অ্যাকাউন্ট খোলা হয়েছে";
+          return;
+        }
+        if (accounts.some(a => a.password === password)) {
+          authMessage.textContent = "এই পাসওয়ার্ড দিয়ে আগে অ্যাকাউন্ট খোলা হয়েছে";
+          return;
+        }
+        const user = { email, phone, password };
+        accounts.push(user);
+        currentUser = user;
+        statusBadge.textContent = "Verified";
+        authMessage.textContent = "Verified — অ্যাকাউন্ট তৈরি হয়েছে";
+        splash.classList.remove("hidden");
+      } else {
+        const found = accounts.find(a => a.email === email && a.phone === phone && a.password === password);
+        if (!found) {
+          authMessage.textContent = "জিমেইল, ফোন নম্বর বা পাসওয়ার্ড মেলেনি";
+          return;
+        }
+        currentUser = found;
+        statusBadge.textContent = "Verified";
+        authMessage.textContent = "Verified — লগইন সফল";
+        splash.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("revealCredsBtn").addEventListener("click", () => {
+      const box = document.getElementById("revealedCredsBox");
+      const phoneInput = document.getElementById("verifyPhoneInput").value.trim();
+      if (!currentUser) {
+        box.textContent = "আগে লগইন বা সাইন-আপ করুন";
+        return;
+      }
+      if (phoneInput !== currentUser.phone) {
+        box.textContent = "ফোন নম্বর মেলেনি; সঠিক ফোন নম্বর না দিলে তথ্য দেখাবে না";
+        return;
+      }
+      box.textContent = `ফোন: ${currentUser.phone} | জিমেইল: ${currentUser.email} | পাসওয়ার্ড: ${currentUser.password}`;
+    });
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const targetId = btn.getAttribute("data-tab");
+        ["tab-home", "tab-feed", "tab-create", "tab-profile"].forEach(id => {
+          document.getElementById(id).classList.toggle("hidden", id !== targetId);
+        });
+      });
+    });
+  </script>
+</body>
+          </html>
