@@ -24,6 +24,17 @@ feed, or chat features.
    24-hour window. `ai_usage.reset_at` is enforced server-side; provider
    failures refund the consumed message.
 
+Apply both additive migrations:
+
+1. `20261216120000_auth_roles_feed_profile_chat.sql`
+2. `20261216130000_stories_safety_video_monetization.sql`
+
+The `video-processing` Edge Function is intentionally a queue boundary, not a
+browser upload tool. Burn-in/FFmpeg requires a dedicated worker with the
+official watermark asset, original media, queue credentials, and no public
+service-role key. The downloaded file must be processed before browser
+download; CSS overlays alone are not sufficient.
+
 Owner promotion happens only after a verified user signs in and the Edge
 Function atomically claims the one-time owner lock. Username login is handled
 server-side so account email addresses are not exposed by profile lookup.

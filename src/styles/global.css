@@ -430,6 +430,87 @@ video {
     grid-template-columns: 1fr;
   }
 
+  .admin-page {
+    padding: 18px 14px;
+  }
+
+  .admin-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .admin-heading button,
+  .admin-actions button {
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    padding: 8px 10px;
+    color: var(--text-primary);
+    background: var(--bg-card);
+  }
+
+  .admin-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(90px, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .admin-stats article {
+    display: grid;
+    gap: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px 8px;
+    background: var(--bg-secondary);
+    text-align: center;
+  }
+
+  .admin-stats strong {
+    font-size: 20px;
+  }
+
+  .admin-stats span {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+
+  .admin-reports {
+    display: grid;
+    gap: 8px;
+  }
+
+  .admin-reports article {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px;
+    background: var(--bg-secondary);
+  }
+
+  .admin-reports article p {
+    margin: 5px 0;
+  }
+
+  .admin-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  @media (max-width: 560px) {
+    .admin-stats {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .admin-reports article {
+      flex-direction: column;
+    }
+  }
+
   .auth-form {
     flex-wrap: wrap;
   }
@@ -733,6 +814,146 @@ video {
 .ai-panel .chat-send {
   width: 100%;
   max-width: 560px;
+}
+
+.post-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.story-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.story-item {
+  min-width: 64px;
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  border: 0;
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.story-item img,
+.story-item span {
+  width: 58px;
+  height: 58px;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid #00e5ff;
+  border-radius: 50%;
+  object-fit: cover;
+  background: linear-gradient(135deg, #7c3aed, #00a3b8);
+  font-weight: 800;
+}
+
+.story-item small {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.notification-panel {
+  position: fixed;
+  z-index: 40;
+  top: 72px;
+  left: 50%;
+  width: min(420px, calc(100% - 24px));
+  max-height: 520px;
+  transform: translateX(-50%);
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 12px;
+  background: #111111;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+}
+
+.notification-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.notification-heading button {
+  border: 0;
+  color: var(--accent-cyan);
+  background: transparent;
+  font-size: 12px;
+}
+
+.notification-item {
+  display: grid;
+  gap: 3px;
+  border-bottom: 1px solid var(--border-color);
+  padding: 10px 8px;
+}
+
+.notification-item.unread {
+  border-left: 3px solid var(--accent-cyan);
+  background: rgba(0, 229, 255, .05);
+}
+
+.notification-item small {
+  color: var(--text-secondary);
+}
+
+.bb-go-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  color: #ffffff;
+  background: #080808;
+  text-align: center;
+  animation: bb-go-splash-fade 1.2s ease both;
+}
+
+.bb-go-splash img {
+  width: 150px;
+  height: 150px;
+  border-radius: 32px;
+  object-fit: cover;
+  animation: bb-go-splash-reveal 1s ease both;
+}
+
+.bb-go-splash h1 {
+  font-size: 28px;
+  letter-spacing: .02em;
+}
+
+@keyframes bb-go-splash-reveal {
+  from {
+    opacity: 0;
+    transform: scale(.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bb-go-splash-fade {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 @media (max-width: 480px) {

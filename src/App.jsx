@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
 import {
   Bell,
+  Bookmark,
   Clapperboard,
+  Flag,
   Heart,
   Home,
   LogOut,
   MessageCircle,
   PlusSquare,
   Send,
+  Share2,
   Sparkles,
   UserRound
 } from "lucide-react";
@@ -107,6 +110,8 @@ function AuthPanel({ session, onSignIn, onSignOut }) {
 function PostCard({ post, session, onLike }) {
   const [liked, setLiked] = useState(post.liked || false);
   const [count, setCount] = useState(post.like_count || 0);
+  const [saved, setSaved] = useState(false);
+  const [actionMessage, setActionMessage] = useState("");
   const [comments, setComments] = useState([]);
   const [comment, setComment] = useState("");
   const [showComments, setShowComments] = useState(false);
@@ -155,13 +160,78 @@ function PostCard({ post, session, onLike }) {
       }]);
       setComment("");
     }
+
+    async function toggleSave() {
+      if (!session) return;
+      if (saved) {
+        await supabase.from("saved_posts").delete()
+          .eq("user_id", session.user.id)
+          .eq("post_id", post.id);
+        setSaved(false);
+      } else {
+        const result = await supabase.from("saved_posts").insert({
+          user_id: session.user.id,
+          post_id: post.id
+        });
+        if (result.error) setActionMessage(result.error.message);
+        else setSaved(true);
+      }
+    }
+
+    async function sharePost() {
+      const url = new URL(window.location.href);
+      url.searchParams.set("post", post.id);
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "BB GO", text: post.caption || "BB GO ভিডিও", url: url.toString() });
+        } else {
+          await navigator.clipboard.writeText(url.toString());
+          setActionMessage("ভিডিওর লিংক কপি হয়েছে।");
+        }
+      } catch {
+        setActionMessage("শেয়ার বাতিল হয়েছে।");
+      }
+    }
+
+    async function reportPost() {
+      if (!session) return;
+      const reason = window.prompt("রিপোর্টের কারণ লিখুন:");
+      if (!reason?.trim()) return;
+      const result = await supabase.from("reports").insert({
+        reporter_id: session.user.id,
+        target_type: "post",
+        target_id: post.id,
+        reason: reason.trim()
+      });
+      setActionMessage(result.error ? result.error.message : "রিপোর্ট পাঠানো হয়েছে।");
+    }
+
+    async function recordView(watchedSeconds = 0) {
+      if (!session) return;
+      await supabase.rpc("record_video_view", {
+        target_post: post.id,
+        watched_seconds: watchedSeconds
+      });
+    }
   }
 
   return (
     <article className="post-card">
       {post.media_url &&
         (post.media_type?.startsWith("video") ? (
-          <video className="post-media" src={post.media_url} controls playsInline />
+          <video
+            className="post-media"
+            src={post.media_url}
+            controls
+            playsInline
+            onPlay={() => recordView(0)}
+            onTimeUpdate={(event) => {
+              if (Math.floor(event.currentTarget.currentTime) > 0 &&
+                  Math.floor(event.currentTarget.currentTime) % 10 === 0) {
+                recordView(Math.floor(event.currentTarget.currentTime));
+              }
+            }}
+          />
         ) : (
           <img className="post-media" src={post.media_url} alt="" />
         ))}
@@ -188,6 +258,17 @@ function PostCard({ post, session, onLike }) {
         <button className="like-button" type="button" onClick={loadComments}>
           <MessageCircle size={19} /><span>{post.comment_count || 0} মন্তব্য</span>
         </button>
+        <div className="post-actions">
+          <button type="button" className={saved ? "like-button active" : "like-button"} onClick={toggleSave}>
+            <Bookmark size={19} fill={saved ? "currentColor" : "none"} /><span>{saved ? "সংরক্ষিত" : "সেভ"}</span>
+          </button>
+          <button type="button" className="like-button" onClick={sharePost}>
+            <Share2 size={19} /><span>শেয়ার</span>
+          </button>
+          <button type="button" className="like-button" onClick={reportPost}>
+            <Flag size={19} /><span>রিপোর্ট</span>
+          </button>
+        </div>
         {showComments && (
           <div className="comments">
             {comments.map((item) => <p key={item.id}><strong>@{item.profiles?.username || "user"}</strong> {item.body}</p>)}
@@ -200,6 +281,7 @@ function PostCard({ post, session, onLike }) {
           </div>
         )}
         {error && <small className="error-message">{error}</small>}
+        {actionMessage && <small className="error-message">{actionMessage}</small>}
       </div>
     </article>
   );
@@ -231,6 +313,54 @@ function Feed({ kind, session, posts, onLike }) {
   );
 }
 
+function StoryStrip({ session }) {
+  const [stories, setStories] = useState([]);
+
+  useEffect(() => {
+    if (!session) {
+      setStories([]);
+      return;
+    }
+    supabase.from("stories")
+      .select("id,user_id,media_url,media_type,created_at,profiles(username,display_name,avatar_url)")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(30)
+      .then(({ data, error }) => {
+        if (!error) setStories(data || []);
+      });
+  }, [session?.user?.id]);
+
+  async function viewStory(story) {
+    await supabase.from("story_views").insert({
+      story_id: story.id,
+      viewer_id: session.user.id
+    });
+  }
+
+  if (!session || !stories.length) return null;
+  return (
+    <section className="story-strip" aria-label="স্টোরি">
+      {stories.map((story) => (
+        <button
+          type="button"
+          key={story.id}
+          className="story-item"
+          onClick={() => {
+            viewStory(story);
+            window.open(story.media_url, "_blank", "noopener,noreferrer");
+          }}
+        >
+          {story.profiles?.avatar_url
+            ? <img src={story.profiles.avatar_url} alt="" />
+            : <span>{(story.profiles?.display_name || story.profiles?.username || "?").slice(0, 1).toUpperCase()}</span>}
+          <small>@{story.profiles?.username || "user"}</small>
+        </button>
+      ))}
+    </section>
+  );
+}
+
 function CreatePost({ session, onCreated }) {
   const [caption, setCaption] = useState("");
   const [kind, setKind] = useState("post");
@@ -256,6 +386,22 @@ function CreatePost({ session, onCreated }) {
         if (uploaded.error) throw uploaded.error;
         mediaUrl = supabase.storage.from("posts").getPublicUrl(path).data.publicUrl;
         mediaType = file.type;
+      }
+      if (kind === "story") {
+        if (!mediaUrl) throw new Error("স্টোরির জন্য ছবি বা ভিডিও দিন।");
+        const story = await supabase.from("stories").insert({
+          user_id: session.user.id,
+          media_url: mediaUrl,
+          media_type: mediaType,
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+        });
+        if (story.error) throw story.error;
+        setCaption("");
+        setFile(null);
+        setKind("post");
+        setMessage("২৪ ঘণ্টার স্টোরি প্রকাশিত হয়েছে।");
+        await onCreated();
+        return;
       }
       const result = await supabase.from("posts").insert({
         user_id: session.user.id,
@@ -301,6 +447,7 @@ function CreatePost({ session, onCreated }) {
             <select value={kind} onChange={(event) => setKind(event.target.value)}>
               <option value="post">পোস্ট</option>
               <option value="short">শর্টস</option>
+              <option value="story">স্টোরি</option>
             </select>
           </label>
           <label>
@@ -523,7 +670,85 @@ function Chat({ session }) {
   );
 }
 
-function Profile({ session }) {
+function AdminPage({ session, onBack }) {
+  const [stats, setStats] = useState({
+    users: 0,
+    videos: 0,
+    reports: 0,
+    earnings: 0,
+    payments: 0
+  });
+  const [reports, setReports] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!session) return;
+    Promise.all([
+      supabase.from("profiles").select("id", { count: "exact", head: true }),
+      supabase.from("posts").select("id", { count: "exact", head: true }),
+      supabase.from("reports").select("id,target_type,target_id,reason,status,created_at").eq("status", "open").order("created_at", { ascending: false }).limit(20),
+      supabase.from("earnings").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("payments").select("id", { count: "exact", head: true }).eq("status", "pending")
+    ]).then(([users, videos, reportResult, earnings, payments]) => {
+      if (reportResult.error) setError(reportResult.error.message);
+      setReports(reportResult.data || []);
+      setStats({
+        users: users.count || 0,
+        videos: videos.count || 0,
+        reports: reportResult.data?.length || 0,
+        earnings: earnings.count || 0,
+        payments: payments.count || 0
+      });
+    });
+  }, [session?.user?.id]);
+
+  async function resolveReport(reportId, status) {
+    const result = await supabase.from("reports")
+      .update({ status, reviewed_by: session.user.id, reviewed_at: new Date().toISOString() })
+      .eq("id", reportId);
+    if (result.error) setError(result.error.message);
+    else setReports((items) => items.filter((item) => item.id !== reportId));
+  }
+
+  return (
+    <section className="admin-page">
+      <div className="admin-heading">
+        <div>
+          <h2>Admin Dashboard</h2>
+          <p>BB GO বাস্তব পরিচালনা ও moderation</p>
+        </div>
+        <button type="button" onClick={onBack}>প্রোফাইলে ফিরুন</button>
+      </div>
+      <div className="admin-stats">
+        <article><strong>{stats.users}</strong><span>ইউজার</span></article>
+        <article><strong>{stats.videos}</strong><span>ভিডিও</span></article>
+        <article><strong>{stats.reports}</strong><span>খোলা রিপোর্ট</span></article>
+        <article><strong>{stats.earnings}</strong><span>পেন্ডিং earning</span></article>
+        <article><strong>{stats.payments}</strong><span>পেন্ডিং payment</span></article>
+      </div>
+      <section className="admin-reports">
+        <h3>রিপোর্ট review queue</h3>
+        {reports.map((report) => (
+          <article key={report.id}>
+            <div>
+              <strong>{report.target_type}</strong>
+              <p>{report.reason}</p>
+              <small>{new Date(report.created_at).toLocaleString("bn-BD")}</small>
+            </div>
+            <div className="admin-actions">
+              <button type="button" onClick={() => resolveReport(report.id, "resolved")}>Resolved</button>
+              <button type="button" onClick={() => resolveReport(report.id, "rejected")}>Rejected</button>
+            </div>
+          </article>
+        ))}
+        {!reports.length && <p>খোলা রিপোর্ট নেই।</p>}
+        {error && <p className="error-message">{error}</p>}
+      </section>
+    </section>
+  );
+}
+
+function Profile({ session, onOpenAdmin }) {
   const [profile, setProfile] = useState(null);
   const [role, setRole] = useState("user");
   const [username, setUsername] = useState("");
@@ -596,6 +821,9 @@ function Profile({ session }) {
       {profile.avatar_url ? <img className="profile-avatar-image" src={profile.avatar_url} alt="প্রোফাইল ছবি" /> : <span className="profile-avatar">{(displayName || username || "?").slice(0, 1).toUpperCase()}</span>}
       <h2>@{profile.username}</h2>
       {role !== "user" && <span className="role-badge">{role === "owner" ? "BB GO Owner" : role === "admin" ? "Admin" : "Moderator"}</span>}
+      {role !== "user" && (
+        <button type="button" className="primary-button" onClick={onOpenAdmin}>Admin Dashboard</button>
+      )}
       <form className="profile-form" onSubmit={saveProfile}>
         <label>ইউজারনেম<input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" value={username} onChange={(event) => setUsername(event.target.value)} /></label>
         <label>নাম<input maxLength={60} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
@@ -615,6 +843,14 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    const splashTimer = window.setTimeout(() => setShowSplash(false), 1200);
+    return () => window.clearTimeout(splashTimer);
+  }, []);
 
   async function loadPosts(currentSession) {
     setLoading(true);
@@ -726,6 +962,38 @@ export default function App() {
       setPasswordRecovery(false);
       setLoadError("নতুন পাসওয়ার্ড সংরক্ষণ হয়েছে।");
     }
+
+    if (showSplash) {
+      return (
+        <main className="bb-go-splash" aria-label="BB GO চালু হচ্ছে">
+          <img src="./branding/bb-go-logo.png" alt="BB GO" />
+          <h1>BB GO</h1>
+        </main>
+      );
+    }
+
+    async function openNotifications() {
+      if (!session) {
+        setShowNotifications((value) => !value);
+        return;
+      }
+      setShowNotifications((value) => !value);
+      const result = await supabase.from("notifications")
+        .select("id,type,data,read_at,created_at,profiles:actor_id(username,display_name)")
+        .eq("user_id", session.user.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (!result.error) setNotifications(result.data || []);
+    }
+
+    async function markNotificationsRead() {
+      if (!session) return;
+      await supabase.from("notifications")
+        .update({ read_at: new Date().toISOString() })
+        .is("read_at", null)
+        .eq("user_id", session.user.id);
+      setNotifications((items) => items.map((item) => ({ ...item, read_at: item.read_at || new Date().toISOString() })));
+    }
   }
 
   if (!supabase) {
@@ -744,10 +1012,36 @@ export default function App() {
       <header className="app-header">
         <img src="./branding/bb-go-logo.png" alt="" />
         <h1>BB GO</h1>
-        <button className="icon-button" type="button" aria-label="বিজ্ঞপ্তি">
+        <button className="icon-button" type="button" aria-label="বিজ্ঞপ্তি" onClick={openNotifications}>
           <Bell size={20} />
         </button>
       </header>
+
+      {showNotifications && (
+        <aside className="notification-panel">
+          <div className="notification-heading">
+            <strong>বিজ্ঞপ্তি</strong>
+            {session && <button type="button" onClick={markNotificationsRead}>সব পড়া হয়েছে</button>}
+          </div>
+          {!session && <p>বিজ্ঞপ্তি দেখতে লগইন করুন।</p>}
+          {session && !notifications.length && <p>এখনো কোনো বিজ্ঞপ্তি নেই।</p>}
+          {notifications.map((item) => (
+            <article className={item.read_at ? "notification-item" : "notification-item unread"} key={item.id}>
+              <strong>@{item.profiles?.username || "BB GO"}</strong>
+              <span>
+                {item.type === "like" && " আপনার ভিডিওতে লাইক দিয়েছেন।"}
+                {item.type === "comment" && " আপনার ভিডিওতে মন্তব্য করেছেন।"}
+                {item.type === "follow" && " আপনাকে ফলো করেছেন।"}
+                {item.type === "message" && " নতুন বার্তা পাঠিয়েছেন।"}
+                {item.type === "payment" && " পেমেন্ট আপডেট আছে।"}
+                {item.type === "admin" && " অ্যাডমিন আপডেট আছে।"}
+                {item.type === "video" && " ভিডিও আপডেট আছে।"}
+              </span>
+              <small>{new Date(item.created_at).toLocaleString("bn-BD")}</small>
+            </article>
+          ))}
+        </aside>
+      )}
 
       <div className="account-bar">
         <AuthPanel session={session} onSignIn={signIn} onSignOut={signOut} />
@@ -766,11 +1060,13 @@ export default function App() {
         <section className="loading-state">লোড হচ্ছে...</section>
       ) : (
         <>
+          {activePage === "home" && <StoryStrip session={session} />}
           {activePage === "home" && <Feed kind="home" session={session} posts={posts} onLike={toggleLike} />}
           {activePage === "shorts" && <Feed kind="shorts" session={session} posts={posts} onLike={toggleLike} />}
           {activePage === "create" && <CreatePost session={session} onCreated={() => loadPosts(session)} />}
           {activePage === "chat" && <Chat session={session} />}
-          {activePage === "profile" && <Profile session={session} />}
+          {activePage === "profile" && <Profile session={session} onOpenAdmin={() => setActivePage("admin")} />}
+          {activePage === "admin" && <AdminPage session={session} onBack={() => setActivePage("profile")} />}
         </>
       )}
 
