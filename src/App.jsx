@@ -8,6 +8,7 @@ import {
   MessageCircle,
   PlusSquare,
   Send,
+  Sparkles,
   UserRound
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
@@ -325,6 +326,11 @@ function Chat({ session }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [chatMode, setChatMode] = useState("private");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [aiCount, setAiCount] = useState(0);
+  const [aiBusy, setAiBusy] = useState(false);
 
   async function loadChats() {
     const own = await supabase.from("conversation_participants")
@@ -404,8 +410,30 @@ function Chat({ session }) {
   }
 
   useEffect(() => {
-    if (session) loadChats();
+    if (session) {
+      loadChats();
+      supabase.from("ai_usage").select("message_count").eq("user_id", session.user.id).maybeSingle()
+        .then(({ data }) => setAiCount(data?.message_count || 0));
+    }
   }, [session?.user?.id]);
+
+  async function sendAiPrompt(event) {
+    event.preventDefault();
+    if (!aiPrompt.trim() || aiCount >= 15) return;
+    setAiBusy(true);
+    setError("");
+    const result = await supabase.functions.invoke("bb-go-ai", {
+      body: { prompt: aiPrompt.trim() }
+    });
+    setAiBusy(false);
+    if (result.error) {
+      setError(result.error.message || "AI ব্যবহারে সমস্যা হয়েছে।");
+      return;
+    }
+    setAiAnswer(result.data?.text || "উত্তর পাওয়া যায়নি।");
+    setAiCount((count) => Math.min(15, count + 1));
+    setAiPrompt("");
+  }
 
   if (!session) {
     return (
@@ -416,43 +444,62 @@ function Chat({ session }) {
   }
   return (
     <section className="chat-page">
-      <h2>ব্যক্তিগত চ্যাট</h2>
-      <input value={search} onChange={(event) => searchProfiles(event.target.value)} placeholder="ইউজারনেম খুঁজুন" aria-label="ইউজার খুঁজুন" />
-      {profiles.map((profile) => (
-        <button className="chat-person" key={profile.id} type="button" onClick={() => openChat(profile)}>
-          @{profile.username} {profile.display_name && <small>{profile.display_name}</small>}
-        </button>
-      ))}
-      <div className="chat-layout">
-        <aside className="chat-list">
-          {chats.map((chat) => (
-            <button key={chat.conversation_id} type="button" onClick={() => {
-              setSelectedChat(chat);
-              loadMessages(chat.conversation_id);
-            }}>
-              @{chat.profiles?.username || "ব্যবহারকারী"}
+      <div className="chat-tabs">
+        <button type="button" className={chatMode === "private" ? "selected" : ""} onClick={() => setChatMode("private")}>ব্যক্তিগত চ্যাট</button>
+        <button type="button" className={chatMode === "ai" ? "selected" : ""} onClick={() => setChatMode("ai")}><Sparkles size={16} /> BB GO AI</button>
+      </div>
+      {chatMode === "private" ? (
+        <>
+          <input value={search} onChange={(event) => searchProfiles(event.target.value)} placeholder="ইউজারনেম খুঁজুন" aria-label="ইউজার খুঁজুন" />
+          {profiles.map((profile) => (
+            <button className="chat-person" key={profile.id} type="button" onClick={() => openChat(profile)}>
+              @{profile.username} {profile.display_name && <small>{profile.display_name}</small>}
             </button>
           ))}
-          {!chats.length && <small>এখনো কোনো কথোপকথন নেই।</small>}
-        </aside>
-        <div className="chat-thread">
-          {selectedChat ? (
-            <>
-              <strong>@{selectedChat.profiles?.username}</strong>
-              <div className="chat-messages">
-                {messages.map((item) => (
-                  <p className={item.sender_id === session.user.id ? "own-message" : "their-message"} key={item.id}>{item.body}</p>
-                ))}
-                {!messages.length && <small>নতুন কথোপকথন শুরু করুন। সর্বশেষ বার্তার ৩ ঘণ্টা পর পুরোনো বার্তা আর দেখানো হবে না।</small>}
-              </div>
-              <form className="chat-send" onSubmit={sendMessage}>
-                <input value={message} maxLength={4000} onChange={(event) => setMessage(event.target.value)} placeholder="বার্তা লিখুন" />
-                <button type="submit" disabled={busy || !message.trim()} aria-label="পাঠান"><Send size={18} /></button>
-              </form>
-            </>
-          ) : <p>কথোপকথন খুলতে কাউকে খুঁজুন বা আগের চ্যাট নির্বাচন করুন।</p>}
+          <div className="chat-layout">
+            <aside className="chat-list">
+              {chats.map((chat) => (
+                <button key={chat.conversation_id} type="button" onClick={() => {
+                  setSelectedChat(chat);
+                  loadMessages(chat.conversation_id);
+                }}>
+                  @{chat.profiles?.username || "ব্যবহারকারী"}
+                </button>
+              ))}
+              {!chats.length && <small>এখনো কোনো কথোপকথন নেই।</small>}
+            </aside>
+            <div className="chat-thread">
+              {selectedChat ? (
+                <>
+                  <strong>@{selectedChat.profiles?.username}</strong>
+                  <div className="chat-messages">
+                    {messages.map((item) => (
+                      <p className={item.sender_id === session.user.id ? "own-message" : "their-message"} key={item.id}>{item.body}</p>
+                    ))}
+                    {!messages.length && <small>নতুন কথোপকথন শুরু করুন। সর্বশেষ বার্তার ৩ ঘণ্টা পর পুরোনো বার্তা আর দেখানো হবে না।</small>}
+                  </div>
+                  <form className="chat-send" onSubmit={sendMessage}>
+                    <input value={message} maxLength={4000} onChange={(event) => setMessage(event.target.value)} placeholder="বার্তা লিখুন" />
+                    <button type="submit" disabled={busy || !message.trim()} aria-label="পাঠান"><Send size={18} /></button>
+                  </form>
+                </>
+              ) : <p>কথোপকথন খুলতে কাউকে খুঁজুন বা আগের চ্যাট নির্বাচন করুন।</p>}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="ai-panel">
+          <Sparkles size={28} />
+          <h2>BB GO AI</h2>
+          <p>এই অ্যাকাউন্টে সর্বোচ্চ ১৫টি AI বার্তা পাঠানো যাবে। ব্যবহৃত: {aiCount}/15</p>
+          {aiAnswer && <div className="ai-answer">{aiAnswer}</div>}
+          <form className="chat-send" onSubmit={sendAiPrompt}>
+            <input value={aiPrompt} maxLength={4000} onChange={(event) => setAiPrompt(event.target.value)} placeholder="BB GO AI-কে প্রশ্ন করুন" disabled={aiCount >= 15 || aiBusy} />
+            <button type="submit" disabled={aiBusy || aiCount >= 15 || !aiPrompt.trim()} aria-label="AI-কে পাঠান"><Send size={18} /></button>
+          </form>
+          {aiCount >= 15 && <small className="error-message">এই অ্যাকাউন্টের ১৫টি AI বার্তা শেষ হয়েছে।</small>}
         </div>
-      </div>
+      )}
       {error && <p className="error-message">{error}</p>}
     </section>
   );

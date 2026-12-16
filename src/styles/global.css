@@ -677,6 +677,64 @@ video {
   padding: 16px;
 }
 
+.chat-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.chat-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 8px 10px;
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.chat-tabs button.selected {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-cyan);
+}
+
+.ai-panel {
+  min-height: 430px;
+  display: grid;
+  place-items: center;
+  align-content: start;
+  gap: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 24px 16px;
+  background: var(--bg-secondary);
+  text-align: center;
+}
+
+.ai-panel > p,
+.ai-answer {
+  max-width: 560px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.ai-answer {
+  width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 12px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.ai-panel .chat-send {
+  width: 100%;
+  max-width: 560px;
+}
+
 @media (max-width: 480px) {
   .chat-layout {
     grid-template-columns: 1fr;

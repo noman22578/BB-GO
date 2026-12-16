@@ -15,6 +15,11 @@ feed, or chat features.
    expose the service-role key.
 5. In Supabase Auth settings, enable email confirmation and configure the
    production site's allowed redirect URL.
+6. Set `GEMINI_API_KEY` as a Supabase Edge Function secret. Never place a Gemini
+   key in `src`, `.env`, GitHub Actions variables, or public configuration.
+7. Set `OWNER_ADMIN_EMAIL` to the permanent verified owner email. This value
+   should exist only in Edge Function secrets, not in source code or the
+   browser.
 
 Owner promotion happens only after a verified user signs in and the Edge
 Function atomically claims the one-time owner lock. Username login is handled

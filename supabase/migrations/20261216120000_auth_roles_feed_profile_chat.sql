@@ -468,3 +468,93 @@ begin
   return new;
 end;
 $$;
+
+create table if not exists public.ai_usage (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  message_count integer not null default 0 check (message_count >= 0 and message_count <= 15),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ai_usage enable row level security;
+
+drop policy if exists "Users read own ai usage" on public.ai_usage;
+create policy "Users read own ai usage"
+  on public.ai_usage for select to authenticated
+  using (auth.uid() = user_id);
+
+create or replace function public.consume_ai_message()
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  current_count integer;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end;
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
+  select message_count into current_count
+  from public.ai_usage
+  where user_id = auth.uid();
+  if coalesce(current_count, 0) >= 15 then
+    raise exception 'AI message limit reached';
+  end if;
+  insert into public.ai_usage (user_id, message_count)
+  values (auth.uid(), 1)
+  on conflict (user_id) do update
+    set message_count = public.ai_usage.message_count + 1,
+        updated_at = now();
+  return true;
+end;
+$$;
+
+revoke all on function public.consume_ai_message() from public, anon;
+grant execute on function public.consume_ai_message() to authenticated;
+
+create or replace function public.refund_ai_message()
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
+  update public.ai_usage
+  set message_count = greatest(message_count - 1, 0),
+      updated_at = now()
+  where user_id = auth.uid();
+  return true;
+end;
+$$;
+
+revoke all on function public.refund_ai_message() from public, anon;
+grant execute on function public.refund_ai_message() to authenticated;
+
+create or replace function public.prevent_owner_email_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if old.email is distinct from new.email
+     and exists (
+       select 1 from public.app_roles
+       where user_id = old.id and role = 'owner'
+     ) then
+    raise exception 'Owner email is permanently locked';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_owner_email on auth.users;
+create trigger protect_owner_email
+  before update of email on auth.users
+  for each row execute procedure public.prevent_owner_email_change();
