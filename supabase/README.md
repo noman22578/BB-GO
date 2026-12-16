@@ -20,6 +20,9 @@ feed, or chat features.
 7. Set `OWNER_ADMIN_EMAIL` to the permanent verified owner email. This value
    should exist only in Edge Function secrets, not in source code or the
    browser.
+8. Each authenticated account can send 15 BB GO AI messages per rolling
+   24-hour window. `ai_usage.reset_at` is enforced server-side; provider
+   failures refund the consumed message.
 
 Owner promotion happens only after a verified user signs in and the Edge
 Function atomically claims the one-time owner lock. Username login is handled

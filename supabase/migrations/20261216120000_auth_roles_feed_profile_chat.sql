@@ -472,9 +472,13 @@ $$;
 create table if not exists public.ai_usage (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   message_count integer not null default 0 check (message_count >= 0 and message_count <= 15),
+  reset_at timestamptz not null default (now() + interval '24 hours'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.ai_usage
+  add column if not exists reset_at timestamptz not null default (now() + interval '24 hours');
 
 alter table public.ai_usage enable row level security;
 
@@ -491,14 +495,27 @@ set search_path = public
 as $$
 declare
   current_count integer;
+  current_reset_at timestamptz;
 begin
   if auth.uid() is null then
     raise exception 'Authentication required';
   end;
   perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
-  select message_count into current_count
+  select message_count, reset_at
+    into current_count, current_reset_at
   from public.ai_usage
   where user_id = auth.uid();
+
+  if coalesce(current_reset_at, now()) <= now() then
+    current_count := 0;
+    insert into public.ai_usage (user_id, message_count, reset_at)
+    values (auth.uid(), 0, now() + interval '24 hours')
+    on conflict (user_id) do update
+      set message_count = 0,
+          reset_at = now() + interval '24 hours',
+          updated_at = now();
+  end;
+
   if coalesce(current_count, 0) >= 15 then
     raise exception 'AI message limit reached';
   end if;

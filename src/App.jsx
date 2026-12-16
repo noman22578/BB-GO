@@ -330,6 +330,7 @@ function Chat({ session }) {
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiAnswer, setAiAnswer] = useState("");
   const [aiCount, setAiCount] = useState(0);
+  const [aiResetAt, setAiResetAt] = useState(null);
   const [aiBusy, setAiBusy] = useState(false);
 
   async function loadChats() {
@@ -412,8 +413,22 @@ function Chat({ session }) {
   useEffect(() => {
     if (session) {
       loadChats();
-      supabase.from("ai_usage").select("message_count").eq("user_id", session.user.id).maybeSingle()
-        .then(({ data }) => setAiCount(data?.message_count || 0));
+      supabase.from("ai_usage").select("message_count,reset_at").eq("user_id", session.user.id).maybeSingle()
+        .then(({ data }) => {
+          if (!data) {
+            setAiCount(0);
+            setAiResetAt(null);
+            return;
+          }
+          const resetAt = new Date(data.reset_at);
+          if (resetAt <= new Date()) {
+            setAiCount(0);
+            setAiResetAt(null);
+          } else {
+            setAiCount(data.message_count || 0);
+            setAiResetAt(resetAt);
+          }
+        });
     }
   }, [session?.user?.id]);
 
@@ -491,13 +506,16 @@ function Chat({ session }) {
         <div className="ai-panel">
           <Sparkles size={28} />
           <h2>BB GO AI</h2>
-          <p>এই অ্যাকাউন্টে সর্বোচ্চ ১৫টি AI বার্তা পাঠানো যাবে। ব্যবহৃত: {aiCount}/15</p>
+          <p>
+            প্রতিটি ২৪ ঘণ্টায় সর্বোচ্চ ১৫টি AI বার্তা পাঠানো যাবে। ব্যবহৃত: {aiCount}/15
+            {aiResetAt && <>। রিসেট: {aiResetAt.toLocaleString("bn-BD")}</>}
+          </p>
           {aiAnswer && <div className="ai-answer">{aiAnswer}</div>}
           <form className="chat-send" onSubmit={sendAiPrompt}>
             <input value={aiPrompt} maxLength={4000} onChange={(event) => setAiPrompt(event.target.value)} placeholder="BB GO AI-কে প্রশ্ন করুন" disabled={aiCount >= 15 || aiBusy} />
             <button type="submit" disabled={aiBusy || aiCount >= 15 || !aiPrompt.trim()} aria-label="AI-কে পাঠান"><Send size={18} /></button>
           </form>
-          {aiCount >= 15 && <small className="error-message">এই অ্যাকাউন্টের ১৫টি AI বার্তা শেষ হয়েছে।</small>}
+          {aiCount >= 15 && <small className="error-message">এই ২৪ ঘণ্টার ১৫টি AI বার্তা শেষ হয়েছে।</small>}
         </div>
       )}
       {error && <p className="error-message">{error}</p>}
