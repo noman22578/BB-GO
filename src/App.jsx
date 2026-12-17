@@ -24,6 +24,22 @@ const navigation = [
   { id: "profile", label: "প্রোফাইল", icon: UserRound }
 ];
 
+async function authFunctionError(error) {
+  const status = error?.context?.status;
+  if (status === 423) return new Error("ভুল চেষ্টার সীমা পূর্ণ হয়েছে। ৩ দিন পর আবার চেষ্টা করুন।");
+  if (status === 503) return new Error("প্রমাণীকরণ সেবা সাময়িকভাবে পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।");
+  if (status === 401) return new Error("ইমেইল/ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়।");
+  if (typeof error?.context?.text === "function") {
+    try {
+      const message = await error.context.text();
+      if (message) return new Error(message);
+    } catch {
+      // Keep the original error when the response body cannot be read.
+    }
+  }
+  return error;
+}
+
 function AuthPanel({ session, onSignIn, onSignOut }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
@@ -39,20 +55,14 @@ function AuthPanel({ session, onSignIn, onSignOut }) {
     setLoading(true);
     setMessage("");
     try {
-      const lockCheck = await supabase.rpc("check_auth_lock", {
-        attempt_email: mode === "signup" || mode === "reset" ? email.trim() : email.trim()
-      });
-      if (!lockCheck.error && lockCheck.data?.locked) {
-        throw new Error(`এই অ্যাকাউন্টটি ৩ দিনের জন্য লক। পরে চেষ্টা করুন।`);
-      }
       const result =
         mode === "signup"
-          ? await supabase.auth.signUp({
-              email,
-              password,
-              options: {
-                data: { username: username.trim(), display_name: displayName.trim() },
-                emailRedirectTo: window.location.origin
+          ? await supabase.functions.invoke("signup", {
+              body: {
+                email,
+                password,
+                username: username.trim(),
+                display_name: displayName.trim()
               }
             })
           : mode === "reset"
@@ -61,17 +71,13 @@ function AuthPanel({ session, onSignIn, onSignOut }) {
               })
             : await onSignIn(email, password);
       if (result?.error) {
-        await supabase.rpc("record_auth_attempt", {
-            attempt_email: email.trim(),
-            attempt_success: false
-        });
-        throw result.error;
+        throw await authFunctionError(result.error);
       }
-      await supabase.rpc("record_auth_attempt", {
-        attempt_email: email.trim(),
-        attempt_success: true
-      });
-      if (mode === "signup") setMessage("ইমেইল যাচাই করে অ্যাকাউন্ট সক্রিয় করুন।");
+      if (mode === "signup") {
+        setMessage(result.data?.confirmationRequired
+          ? "ইমেইল যাচাই করে অ্যাকাউন্ট সক্রিয় করুন।"
+          : "অ্যাকাউন্ট তৈরি হয়েছে।");
+      }
       else if (mode === "reset") setMessage("পাসওয়ার্ড রিসেটের লিংক ইমেইলে পাঠানো হয়েছে।");
       else setMessage("");
     } catch (error) {
@@ -1256,10 +1262,13 @@ export default function App() {
 
   async function signIn(identifier, password) {
     const value = identifier.trim();
-    if (value.includes("@")) return supabase.auth.signInWithPassword({ email: value, password });
-    const response = await supabase.functions.invoke("username-login", {
-      body: { username: value, password }
-    });
+    const response = value.includes("@")
+      ? await supabase.functions.invoke("email-login", {
+          body: { email: value, password }
+        })
+      : await supabase.functions.invoke("username-login", {
+          body: { username: value, password }
+        });
     if (response.error) return { error: response.error };
     const { access_token, refresh_token } = response.data || {};
     if (!access_token || !refresh_token) return { error: new Error("লগইন সম্পন্ন হয়নি।") };
@@ -1289,38 +1298,38 @@ export default function App() {
       setPasswordRecovery(false);
       setLoadError("নতুন পাসওয়ার্ড সংরক্ষণ হয়েছে।");
     }
+  }
 
-    if (showSplash) {
-      return (
-        <main className="bb-go-splash" aria-label="BB GO চালু হচ্ছে">
-          <img src="./branding/bb-go-logo.png" alt="BB GO" />
-          <h1>BB GO</h1>
-        </main>
-      );
-    }
-
-    async function openNotifications() {
-      if (!session) {
-        setShowNotifications((value) => !value);
-        return;
-      }
+  async function openNotifications() {
+    if (!session) {
       setShowNotifications((value) => !value);
-      const result = await supabase.from("notifications")
-        .select("id,type,data,read_at,created_at,profiles:actor_id(username,display_name)")
-        .eq("user_id", session.user.id)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (!result.error) setNotifications(result.data || []);
+      return;
     }
+    setShowNotifications((value) => !value);
+    const result = await supabase.from("notifications")
+      .select("id,type,data,read_at,created_at,profiles:actor_id(username,display_name)")
+      .eq("user_id", session.user.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (!result.error) setNotifications(result.data || []);
+  }
 
-    async function markNotificationsRead() {
-      if (!session) return;
-      await supabase.from("notifications")
-        .update({ read_at: new Date().toISOString() })
-        .is("read_at", null)
-        .eq("user_id", session.user.id);
-      setNotifications((items) => items.map((item) => ({ ...item, read_at: item.read_at || new Date().toISOString() })));
-    }
+  async function markNotificationsRead() {
+    if (!session) return;
+    await supabase.from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .is("read_at", null)
+      .eq("user_id", session.user.id);
+    setNotifications((items) => items.map((item) => ({ ...item, read_at: item.read_at || new Date().toISOString() })));
+  }
+
+  if (showSplash) {
+    return (
+      <main className="bb-go-splash" aria-label="BB GO চালু হচ্ছে">
+        <img src="./branding/bb-go-logo.png" alt="BB GO" />
+        <h1>BB GO</h1>
+      </main>
+    );
   }
 
   if (!supabase) {

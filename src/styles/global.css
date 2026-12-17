@@ -359,6 +359,19 @@ video {
   text-align: center;
 }
 
+.app-error {
+  max-width: 520px;
+  margin: 15vh auto;
+  padding: 24px;
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.app-error button {
+  min-height: 42px;
+  padding: 0 18px;
+}
+
 .chat-placeholder {
   color: var(--text-secondary);
 }

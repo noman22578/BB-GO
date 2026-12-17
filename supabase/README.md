@@ -5,7 +5,8 @@ The existing `schema.sql` is kept unchanged. Apply the additive migration in
 feed, or chat features.
 
 1. Link the Supabase CLI to the intended project and run `supabase db push`.
-2. Deploy the `username-login` and `owner-bootstrap` Edge Functions.
+2. Deploy the `email-login`, `username-login`, `signup`, and `owner-bootstrap`
+   Edge Functions.
 3. In Supabase Edge Function Secrets, set `OWNER_ADMIN_EMAIL` to the verified
    owner's email. Do not put that value in frontend configuration or GitHub
    source files. Supabase's Edge runtime supplies the project URL, anon key,
@@ -66,14 +67,24 @@ export GEMINI_API_KEY="<new-reissued-key>"
 Revoke any key already exposed publicly before creating or configuring a new
 key. Never commit `.env`, service-role keys, Gemini keys, or owner credentials.
 
-Authentication lock migration:
+Authentication lock migrations:
 
 `supabase/migrations/20261216160000_auth_lock_17_attempts.sql`
+and `supabase/migrations/20261217100000_auth_audit_hardening.sql`
 
-It records failed login/signup attempts and blocks the normalized email for
-three days after 17 failures within the same 24-hour window. The trigger also
-blocks locked users from creating a new auth identity. Successful authentication
-clears that email's failure lock.
+The web app routes password login and signup through Edge Functions. Server-side
+checks fail closed if lock storage or audit recording is unavailable. The
+normalized email is locked for three days after 17 failed attempts in a rolling
+24-hour window; username login resolves and records against the account email.
+The auth trigger also blocks locked users from creating a new auth identity.
+Audit, security-event, admin-action, and login-attempt rows are append-only;
+public/authenticated clients cannot invoke lock mutation RPCs.
+
+Supabase Auth's public API remains reachable to clients holding the public anon
+key. Configure a compatible Auth password-verification hook and provider-side
+rate limits if the same lock policy must cover direct Auth API calls outside
+these app Edge Functions. Do not treat the browser app's Edge Function routing
+alone as a global Auth API restriction.
 
 Apply the final hardening migration:
 
