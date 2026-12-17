@@ -579,6 +579,64 @@ video {
         grid-template-columns: 1fr;
       }
 
+      .security-panel {
+        width: min(100%, 440px);
+        display: grid;
+        gap: 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 14px;
+        background: var(--bg-secondary);
+        text-align: left;
+      }
+
+      .security-panel button,
+      .device-row button,
+      .mfa-form button {
+        border: 1px solid var(--border-color);
+        border-radius: 9px;
+        padding: 8px 10px;
+        color: var(--text-primary);
+        background: var(--bg-card);
+      }
+
+      .mfa-form {
+        display: grid;
+        gap: 8px;
+      }
+
+      .mfa-form img {
+        width: 180px;
+        height: 180px;
+        justify-self: center;
+        border-radius: 8px;
+        background: #fff;
+      }
+
+      .mfa-form input {
+        min-height: 40px;
+        border: 1px solid var(--border-color);
+        border-radius: 9px;
+        padding: 8px 10px;
+        color: var(--text-primary);
+        background: var(--bg-card);
+        text-align: center;
+        letter-spacing: .25em;
+      }
+
+      .device-row {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid var(--border-color);
+        padding: 8px 0;
+      }
+
+      .device-row small {
+        color: var(--text-secondary);
+      }
+
       .leaderboard-strip h2,
       .leaderboard-strip > small {
         grid-column: 1;

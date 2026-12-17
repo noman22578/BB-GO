@@ -356,52 +356,6 @@ function StoryStrip({ session }) {
       setStories([]);
       return;
     }
-
-    function LeaderboardStrip({ session }) {
-      const [month, setMonth] = useState("");
-      const [viewers, setViewers] = useState([]);
-      const [earners, setEarners] = useState([]);
-
-      useEffect(() => {
-        const now = new Date();
-        const monthValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-        setMonth(monthValue);
-        supabase.from("leaderboard_monthly")
-          .select("category,rank,score,profiles(username,display_name,avatar_url)")
-          .eq("month", monthValue)
-          .order("category")
-          .order("rank")
-          .then(({ data, error }) => {
-            if (error) return;
-            setViewers((data || []).filter((item) => item.category === "viewers"));
-            setEarners((data || []).filter((item) => item.category === "earners"));
-          });
-      }, [session?.user?.id]);
-
-      if (!viewers.length && !earners.length) return null;
-      return (
-        <section className="leaderboard-strip">
-          <h2>মাসিক Leaderboard</h2>
-          {viewers.length > 0 && (
-            <div>
-              <h3>Top 7 Viewers</h3>
-              {viewers.map((item) => (
-                <p key={`v-${item.rank}`}><span>{item.rank}</span>@{item.profiles?.username || "user"} — {item.score}</p>
-              ))}
-            </div>
-          )}
-          {earners.length > 0 && (
-            <div>
-              <h3>Top 7 Earners</h3>
-              {earners.map((item) => (
-                <p key={`e-${item.rank}`}><span>{item.rank}</span>@{item.profiles?.username || "user"} — {item.score}</p>
-              ))}
-            </div>
-          )}
-          <small>{month}</small>
-        </section>
-      );
-    }
     supabase.from("stories")
       .select("id,user_id,media_url,media_type,created_at,profiles(username,display_name,avatar_url)")
       .gt("expires_at", new Date().toISOString())
@@ -442,12 +396,84 @@ function StoryStrip({ session }) {
   );
 }
 
+function LeaderboardStrip({ session }) {
+  const [month, setMonth] = useState("");
+  const [viewers, setViewers] = useState([]);
+  const [earners, setEarners] = useState([]);
+
+  useEffect(() => {
+    const now = new Date();
+    const monthValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    setMonth(monthValue);
+    supabase.from("leaderboard_monthly")
+      .select("category,rank,score,profiles(username,display_name,avatar_url)")
+      .eq("month", monthValue)
+      .order("category")
+      .order("rank")
+      .then(({ data, error }) => {
+        if (error) return;
+        setViewers((data || []).filter((item) => item.category === "viewers"));
+        setEarners((data || []).filter((item) => item.category === "earners"));
+      });
+  }, [session?.user?.id]);
+
+  if (!viewers.length && !earners.length) return null;
+  return (
+    <section className="leaderboard-strip">
+      <h2>মাসিক Leaderboard</h2>
+      {viewers.length > 0 && (
+        <div>
+          <h3>Top 7 Viewers</h3>
+          {viewers.map((item) => (
+            <p key={`v-${item.rank}`}><span>{item.rank}</span>@{item.profiles?.username || "user"} — {item.score}</p>
+          ))}
+        </div>
+      )}
+      {earners.length > 0 && (
+        <div>
+          <h3>Top 7 Earners</h3>
+          {earners.map((item) => (
+            <p key={`e-${item.rank}`}><span>{item.rank}</span>@{item.profiles?.username || "user"} — {item.score}</p>
+          ))}
+        </div>
+      )}
+      <small>{month}</small>
+    </section>
+  );
+}
+
 function CreatePost({ session, onCreated }) {
   const [caption, setCaption] = useState("");
   const [kind, setKind] = useState("post");
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  let mediaObjectPath = null;
+
+  function validateFile(selected) {
+    if (!selected) return null;
+    if (selected.type.startsWith("image/")) {
+      if (selected.size > 20 * 1024 * 1024) return "ছবির সর্বোচ্চ সাইজ ২০ MB।";
+      if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) return "শুধু JPG, PNG বা WebP ছবি দিন।";
+    } else if (selected.type.startsWith("video/")) {
+      if (selected.size > 500 * 1024 * 1024) return "ভিডিওর সর্বোচ্চ সাইজ 500 MB।";
+      if (!["video/mp4", "video/webm", "video/quicktime"].includes(selected.type)) return "শুধু MP4, WebM বা MOV ভিডিও দিন।";
+    } else {
+      return "শুধু ছবি বা ভিডিও আপলোড করুন।";
+    }
+    return null;
+  }
+
+  function selectFile(selected) {
+    const validationError = validateFile(selected);
+    if (validationError) {
+      setMessage(validationError);
+      setFile(null);
+      return;
+    }
+    setMessage("");
+    setFile(selected);
+  }
 
   async function createPost(event) {
     event.preventDefault();
@@ -467,6 +493,16 @@ function CreatePost({ session, onCreated }) {
         if (uploaded.error) throw uploaded.error;
         mediaUrl = supabase.storage.from("posts").getPublicUrl(path).data.publicUrl;
         mediaType = file.type;
+        mediaObjectPath = path;
+        await supabase.from("media_assets").insert({
+          owner_id: session.user.id,
+          bucket: "posts",
+          object_path: path,
+          public_url: mediaUrl,
+          media_type: mediaType,
+          file_size: file.size,
+          scan_status: "pending"
+        });
       }
       if (kind === "story") {
         if (!mediaUrl) throw new Error("স্টোরির জন্য ছবি বা ভিডিও দিন।");
@@ -490,8 +526,15 @@ function CreatePost({ session, onCreated }) {
         kind,
         media_url: mediaUrl,
         media_type: mediaType
-      });
+      }).select("id").single();
       if (result.error) throw result.error;
+      if (file && result.data?.id) {
+        await supabase.from("media_assets")
+          .update({ post_id: result.data.id })
+          .eq("bucket", "posts")
+          .eq("owner_id", session.user.id)
+          .eq("object_path", mediaObjectPath);
+      }
       setCaption("");
       setFile(null);
       setKind("post");
@@ -533,7 +576,7 @@ function CreatePost({ session, onCreated }) {
           </label>
           <label>
             ছবি বা ভিডিও
-            <input type="file" accept="image/*,video/*" onChange={(event) => setFile(event.target.files?.[0] || null)} />
+            <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={(event) => selectFile(event.target.files?.[0] || null)} />
           </label>
         </div>
         <button className="primary-button" type="submit" disabled={busy || (!caption.trim() && !file)}>
@@ -784,9 +827,11 @@ function AdminPage({ session, onBack }) {
   }, [session?.user?.id]);
 
   async function resolveReport(reportId, status) {
-    const result = await supabase.from("reports")
-      .update({ status, reviewed_by: session.user.id, reviewed_at: new Date().toISOString() })
-      .eq("id", reportId);
+    const result = await supabase.rpc("resolve_report", {
+      target_report: reportId,
+      resolution_status: status,
+      resolution_note_value: status === "resolved" ? "Admin resolved this report" : "Admin rejected this report"
+    });
     if (result.error) setError(result.error.message);
     else setReports((items) => items.filter((item) => item.id !== reportId));
   }
@@ -838,6 +883,12 @@ function Profile({ session, onOpenAdmin }) {
   const [avatar, setAvatar] = useState(null);
   const [message, setMessage] = useState("");
   const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [mfaFactor, setMfaFactor] = useState(null);
+  const [mfaQr, setMfaQr] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaStatus, setMfaStatus] = useState("");
+  const [deviceSessions, setDeviceSessions] = useState([]);
 
   useEffect(() => {
     if (!session) return;
@@ -847,7 +898,14 @@ function Profile({ session, onOpenAdmin }) {
       .eq("id", session.user.id)
       .single(),
       supabase.from("app_roles").select("role").eq("user_id", session.user.id).maybeSingle()
-    ]).then(([profileResult, roleResult]) => {
+      ,
+      supabase.auth.mfa.listFactors(),
+      supabase.from("user_sessions")
+        .select("id,device_name,last_seen_at,revoked_at")
+        .eq("user_id", session.user.id)
+        .is("revoked_at", null)
+        .order("last_seen_at", { ascending: false })
+    ]).then(([profileResult, roleResult, factorsResult, sessionsResult]) => {
       if (profileResult.error) setMessage(profileResult.error.message);
       else {
         const data = profileResult.data;
@@ -858,8 +916,73 @@ function Profile({ session, onOpenAdmin }) {
       }
       if (roleResult.error) setMessage(roleResult.error.message);
       else setRole(roleResult.data?.role || "user");
+      const factors = factorsResult?.data?.totp || factorsResult?.data?.all || [];
+      setMfaStatus(factors.some((factor) => factor.status === "verified") ? "চালু আছে" : "চালু নেই");
+      setDeviceSessions(sessionsResult.error ? [] : (sessionsResult.data || []));
     });
   }, [session?.user?.id]);
+
+  async function enrollMfa() {
+    setMfaBusy(true);
+    setMfaStatus("");
+    const result = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "BB GO Account" });
+    setMfaBusy(false);
+    if (result.error) {
+      setMfaStatus(result.error.message);
+      return;
+    }
+    setMfaFactor(result.data);
+    setMfaQr(result.data?.totp?.qr_code || "");
+  }
+
+  async function verifyMfa(event) {
+    event.preventDefault();
+    if (!mfaFactor?.id || !mfaCode.trim()) return;
+    setMfaBusy(true);
+    const challenge = await supabase.auth.mfa.challenge({ factorId: mfaFactor.id });
+    if (challenge.error) {
+      setMfaStatus(challenge.error.message);
+      setMfaBusy(false);
+      return;
+    }
+    const verified = await supabase.auth.mfa.verify({
+      factorId: mfaFactor.id,
+      challengeId: challenge.data.id,
+      code: mfaCode.trim()
+    });
+    setMfaBusy(false);
+    if (verified.error) setMfaStatus(verified.error.message);
+    else {
+      setMfaStatus("চালু আছে");
+      setMfaQr("");
+      setMfaCode("");
+    }
+  }
+
+  async function disableMfa() {
+    const factors = await supabase.auth.mfa.listFactors();
+    const activeFactors = factors.data?.totp || factors.data?.all || [];
+    if (!activeFactors.length) return;
+    setMfaBusy(true);
+    await supabase.auth.mfa.unenroll({ factorId: activeFactors[0].id });
+    setMfaBusy(false);
+    setMfaStatus("চালু নেই");
+  }
+
+  async function revokeDevice(sessionId) {
+    const result = await supabase.rpc("revoke_all_sessions");
+    if (result.error) setMessage(result.error.message);
+    else setDeviceSessions((items) => items.filter((item) => item.id !== sessionId));
+  }
+
+  async function revokeAllDevices() {
+    const result = await supabase.rpc("revoke_all_sessions");
+    if (result.error) setMessage(result.error.message);
+    else {
+      setDeviceSessions([]);
+      await supabase.auth.signOut({ scope: "global" });
+    }
+  }
 
   async function saveProfile(event) {
     event.preventDefault();
@@ -874,22 +997,6 @@ function Profile({ session, onOpenAdmin }) {
         return;
       }
 
-      async function requestExport() {
-        setPrivacyBusy(true);
-        const result = await supabase.rpc("request_account_export");
-        setMessage(result.error ? result.error.message : "অ্যাকাউন্ট ডাটা export অনুরোধ করা হয়েছে।");
-        setPrivacyBusy(false);
-      }
-
-      async function requestDeletion() {
-        if (!window.confirm("৩০ দিনের grace period শেষে অ্যাকাউন্ট deletion শুরু হবে। অনুরোধ করবেন?")) return;
-        setPrivacyBusy(true);
-        const result = await supabase.rpc("request_account_deletion", {
-          reason: "User requested account deletion"
-        });
-        setMessage(result.error ? result.error.message : "৩০ দিনের deletion grace period শুরু হয়েছে।");
-        setPrivacyBusy(false);
-      }
       avatarUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     }
     const result = await supabase.from("profiles")
@@ -905,6 +1012,35 @@ function Profile({ session, onOpenAdmin }) {
       setProfile((current) => ({ ...current, username, display_name: displayName, bio, avatar_url: avatarUrl }));
       setMessage("প্রোফাইল আপডেট হয়েছে।");
     }
+  }
+
+  async function requestExport() {
+    setPrivacyBusy(true);
+    const result = await supabase.rpc("request_account_export");
+    setMessage(result.error ? result.error.message : "অ্যাকাউন্ট ডাটা export অনুরোধ করা হয়েছে।");
+    setPrivacyBusy(false);
+  }
+
+  async function requestDeletion() {
+    if (!window.confirm("৩০ দিনের grace period শেষে অ্যাকাউন্ট deletion শুরু হবে। অনুরোধ করবেন?")) return;
+    setPrivacyBusy(true);
+    const result = await supabase.rpc("request_account_deletion", {
+      reason: "User requested account deletion"
+    });
+    setMessage(result.error ? result.error.message : "৩০ দিনের deletion grace period শুরু হয়েছে।");
+    setPrivacyBusy(false);
+  }
+
+  async function submitAppeal() {
+    const reason = window.prompt("আপনার Appeal-এর বিস্তারিত কারণ লিখুন:");
+    if (!reason?.trim()) return;
+    const result = await supabase.rpc("submit_appeal", {
+      appeal_target_type: "account",
+      appeal_target_id: session.user.id,
+      appeal_report_id: null,
+      appeal_reason: reason.trim()
+    });
+    setMessage(result.error ? result.error.message : "Appeal review queue-তে পাঠানো হয়েছে।");
   }
 
   if (!session) {
@@ -933,7 +1069,35 @@ function Profile({ session, onOpenAdmin }) {
       <div className="privacy-actions">
         <button type="button" disabled={privacyBusy} onClick={requestExport}>ডাটা export করুন</button>
         <button type="button" disabled={privacyBusy} onClick={requestDeletion}>অ্যাকাউন্ট deletion অনুরোধ</button>
+        <button type="button" onClick={submitAppeal}>Appeal সাবমিট করুন</button>
       </div>
+      <section className="security-panel">
+        <h3>দ্বি-ধাপ নিরাপত্তা (2FA)</h3>
+        <p>অবস্থা: {mfaStatus || "পরীক্ষা করা হচ্ছে"}</p>
+        {!mfaQr && mfaStatus !== "চালু আছে" && (
+          <button type="button" disabled={mfaBusy} onClick={enrollMfa}>Authenticator setup</button>
+        )}
+        {mfaQr && (
+          <form className="mfa-form" onSubmit={verifyMfa}>
+            <img src={mfaQr} alt="Authenticator QR Code" />
+            <input inputMode="numeric" pattern="[0-9]*" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value)} placeholder="৬ সংখ্যার কোড" />
+            <button type="submit" disabled={mfaBusy || mfaCode.length !== 6}>MFA যাচাই ও চালু</button>
+          </form>
+        )}
+        {mfaStatus === "চালু আছে" && (
+          <button type="button" disabled={mfaBusy} onClick={disableMfa}>2FA বন্ধ করুন</button>
+        )}
+        <h3>Device Management</h3>
+        {deviceSessions.map((device) => (
+          <div className="device-row" key={device.id}>
+            <span>{device.device_name || "অজানা Device"}</span>
+            <small>{device.last_seen_at ? new Date(device.last_seen_at).toLocaleString("bn-BD") : ""}</small>
+            <button type="button" onClick={() => revokeDevice(device.id)}>Logout</button>
+          </div>
+        ))}
+        {!deviceSessions.length && <small>কোনো সক্রিয় লগইন Device পাওয়া যায়নি।</small>}
+        <button type="button" onClick={revokeAllDevices}>সব Device থেকে Logout</button>
+      </section>
       <p>{message}</p>
     </section>
   );

@@ -58,3 +58,20 @@ export GEMINI_API_KEY="<new-reissued-key>"
 
 Revoke any key already exposed publicly before creating or configuring a new
 key. Never commit `.env`, service-role keys, Gemini keys, or owner credentials.
+
+Apply the final hardening migration:
+
+`supabase/migrations/20261216150000_hardening_mfa_media_admin.sql`
+
+This migration adds media asset records, malware/scan state, admin audit actions,
+admin-only moderation functions, appeal submission, and permanent owner-only
+watermark locking. Owner-only watermark lock requires the service role and
+must be called once after the official asset hash and URL are known.
+
+Video processing worker requirements:
+
+1. Deploy with FFmpeg and ClamAV.
+2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only in worker secrets.
+3. Configure `app_settings.watermark_asset_url` from server-side configuration.
+4. Keep videos at 500 MB and 10 minutes or less.
+5. Use the processed public URL for playback and downloads.

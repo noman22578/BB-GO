@@ -1,6 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const crypto = require("crypto");
 const { execFile } = require("child_process");
 const { promisify } = require("util");
 
@@ -76,6 +77,36 @@ async function processJob(job) {
     await download(job.original_url, input);
     await download(watermarkUrl, watermark);
 
+    try {
+      await run("clamscan", ["--no-summary", "--infected", input]);
+    } catch (scanError) {
+      const details = scanError && typeof scanError === "object" ? scanError : {};
+      if (details.code === 1) throw new Error("Uploaded file failed malware scan");
+      throw new Error("Malware scanner unavailable");
+    }
+
+    const sha256 = crypto.createHash("sha256").update(fs.readFileSync(input)).digest("hex");
+    const probe = await run("ffprobe", [
+      "-v", "error",
+      "-show_entries", "format=duration,size:stream=codec_type,width,height",
+      "-of", "json",
+      input
+    ]);
+    const mediaInfo = JSON.parse(probe.stdout);
+    const duration = Number(mediaInfo.format?.duration || 0);
+    const videoStream = (mediaInfo.streams || []).find((stream) => stream.codec_type === "video");
+    if (!duration || duration > 600) throw new Error("Video must be valid and no longer than 10 minutes");
+    if (!videoStream) throw new Error("No video stream found");
+
+    await rest(`media_assets?object_path=eq.${encodeURIComponent(job.original_url.split("/posts/").pop())}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        sha256,
+        scan_status: "clean",
+        scan_result: { duration, width: videoStream.width, height: videoStream.height }
+      })
+    });
+
     await run("ffmpeg", [
       "-y",
       "-i", input,
@@ -108,6 +139,13 @@ async function processJob(job) {
       body: JSON.stringify({ media_url: processedUrl })
     });
   } catch (error) {
+    await rest(`media_assets?object_path=eq.${encodeURIComponent(job.original_url.split("/posts/").pop())}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        scan_status: "failed",
+        scan_result: { error: error instanceof Error ? error.message : String(error) }
+      })
+    }).catch(() => undefined);
     await rest(`video_processing_jobs?id=eq.${job.id}`, {
       method: "PATCH",
       body: JSON.stringify({
