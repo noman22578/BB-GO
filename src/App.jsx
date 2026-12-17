@@ -39,6 +39,12 @@ function AuthPanel({ session, onSignIn, onSignOut }) {
     setLoading(true);
     setMessage("");
     try {
+      const lockCheck = await supabase.rpc("check_auth_lock", {
+        attempt_email: mode === "signup" || mode === "reset" ? email.trim() : email.trim()
+      });
+      if (!lockCheck.error && lockCheck.data?.locked) {
+        throw new Error(`এই অ্যাকাউন্টটি ৩ দিনের জন্য লক। পরে চেষ্টা করুন।`);
+      }
       const result =
         mode === "signup"
           ? await supabase.auth.signUp({
@@ -54,7 +60,17 @@ function AuthPanel({ session, onSignIn, onSignOut }) {
                 redirectTo: `${window.location.origin}/`
               })
             : await onSignIn(email, password);
-      if (result?.error) throw result.error;
+      if (result?.error) {
+        await supabase.rpc("record_auth_attempt", {
+            attempt_email: email.trim(),
+            attempt_success: false
+        });
+        throw result.error;
+      }
+      await supabase.rpc("record_auth_attempt", {
+        attempt_email: email.trim(),
+        attempt_success: true
+      });
       if (mode === "signup") setMessage("ইমেইল যাচাই করে অ্যাকাউন্ট সক্রিয় করুন।");
       else if (mode === "reset") setMessage("পাসওয়ার্ড রিসেটের লিংক ইমেইলে পাঠানো হয়েছে।");
       else setMessage("");
@@ -217,6 +233,15 @@ function PostCard({ post, session, onLike }) {
       setActionMessage(result.error ? result.error.message : "রিপোর্ট পাঠানো হয়েছে।");
     }
 
+    async function notInterested() {
+      if (!session) return;
+      await supabase.rpc("record_feed_interaction", {
+        target_post: post.id,
+        interaction_value: "not_interested"
+      });
+      setActionMessage("এই ধরনের কনটেন্ট কম দেখানো হবে।");
+    }
+
     async function recordView(watchedSeconds = 0) {
       if (!session) return;
       await supabase.rpc("record_video_view", {
@@ -302,6 +327,9 @@ function PostCard({ post, session, onLike }) {
           </button>
           <button type="button" className="like-button" onClick={reportPost}>
             <Flag size={19} /><span>রিপোর্ট</span>
+          </button>
+          <button type="button" className="like-button" onClick={notInterested}>
+            <span>Not Interested</span>
           </button>
         </div>
         {showComments && (
@@ -1043,6 +1071,36 @@ function Profile({ session, onOpenAdmin }) {
     setMessage(result.error ? result.error.message : "Appeal review queue-তে পাঠানো হয়েছে।");
   }
 
+  async function enablePushNotifications() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setMessage("এই browser Push Notification সমর্থন করে না।");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      setMessage("Notification permission দেওয়া হয়নি।");
+      return;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    const publicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY;
+    if (!publicKey) {
+      setMessage("Push public key server-side configure করা বাকি আছে।");
+      return;
+    }
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: publicKey
+    });
+    const data = subscription.toJSON();
+    const result = await supabase.from("push_subscriptions").upsert({
+      user_id: session.user.id,
+      endpoint: data.endpoint,
+      p256dh: data.keys?.p256dh,
+      auth: data.keys?.auth
+    });
+    setMessage(result.error ? result.error.message : "Push Notification চালু হয়েছে।");
+  }
+
   if (!session) {
     return (
       <section className="empty-state">
@@ -1070,6 +1128,7 @@ function Profile({ session, onOpenAdmin }) {
         <button type="button" disabled={privacyBusy} onClick={requestExport}>ডাটা export করুন</button>
         <button type="button" disabled={privacyBusy} onClick={requestDeletion}>অ্যাকাউন্ট deletion অনুরোধ</button>
         <button type="button" onClick={submitAppeal}>Appeal সাবমিট করুন</button>
+        <button type="button" onClick={enablePushNotifications}>Push Notification চালু করুন</button>
       </div>
       <section className="security-panel">
         <h3>দ্বি-ধাপ নিরাপত্তা (2FA)</h3>
@@ -1122,12 +1181,13 @@ export default function App() {
   async function loadPosts(currentSession) {
     setLoading(true);
     setLoadError("");
-    let query = supabase
-      .from("posts")
-      .select("*, profiles(username, display_name, avatar_url)")
-      .eq("moderation_status", "approved")
-      .order("created_at", { ascending: false });
-    const result = await query;
+    const result = currentSession
+      ? await supabase.rpc("get_recommended_posts", { page_limit: 30 })
+      : await supabase
+          .from("posts")
+          .select("*, profiles(username, display_name, avatar_url)")
+          .eq("moderation_status", "approved")
+          .order("created_at", { ascending: false });
     if (result.error) {
       setPosts([]);
       setLoadError(result.error.message);

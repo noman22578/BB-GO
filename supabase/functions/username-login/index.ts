@@ -30,20 +30,37 @@ Deno.serve(async (request) => {
     .eq("username", username)
     .maybeSingle();
   if (profileError || !profile) {
+    await admin.rpc("record_auth_attempt", {
+      attempt_email: username,
+      attempt_success: false,
+    });
     return new Response("Invalid username or password", { status: 401, headers: corsHeaders });
   }
 
   const { data: authUser, error: userError } = await admin.auth.admin.getUserById(profile.id);
   const email = authUser.user?.email;
   if (userError || !email || !authUser.user?.email_confirmed_at) {
+    await admin.rpc("record_auth_attempt", {
+      attempt_email: username,
+      attempt_success: false,
+    });
     return new Response("Invalid username or password", { status: 401, headers: corsHeaders });
   }
 
   const userClient = createClient(supabaseUrl, anonKey);
   const { data: result, error } = await userClient.auth.signInWithPassword({ email, password });
   if (error || !result.session) {
+    await admin.rpc("record_auth_attempt", {
+      attempt_email: username,
+      attempt_success: false,
+    });
     return new Response("Invalid username or password", { status: 401, headers: corsHeaders });
   }
+
+  await admin.rpc("record_auth_attempt", {
+    attempt_email: username,
+    attempt_success: true,
+  });
 
   return new Response(JSON.stringify({
     access_token: result.session.access_token,

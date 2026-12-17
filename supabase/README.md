@@ -35,6 +35,13 @@ official watermark asset, original media, queue credentials, and no public
 service-role key. The downloaded file must be processed before browser
 download; CSS overlays alone are not sufficient.
 
+Netlify deployment:
+
+`netlify.toml` configures the SPA redirect and security headers. Netlify's
+attribution badge is controlled by Netlify's site/account settings or eligible
+paid plan; hiding it with CSS or JavaScript does not change provider terms and
+is not implemented. Use an approved custom domain or plan setting instead.
+
 Owner promotion happens only after a verified user signs in and the Edge
 Function atomically claims the one-time owner lock. Username login is handled
 server-side so account email addresses are not exposed by profile lookup.
@@ -58,6 +65,15 @@ export GEMINI_API_KEY="<new-reissued-key>"
 
 Revoke any key already exposed publicly before creating or configuring a new
 key. Never commit `.env`, service-role keys, Gemini keys, or owner credentials.
+
+Authentication lock migration:
+
+`supabase/migrations/20261216160000_auth_lock_17_attempts.sql`
+
+It records failed login/signup attempts and blocks the normalized email for
+three days after 17 failures within the same 24-hour window. The trigger also
+blocks locked users from creating a new auth identity. Successful authentication
+clears that email's failure lock.
 
 Apply the final hardening migration:
 

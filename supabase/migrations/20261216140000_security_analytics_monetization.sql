@@ -164,7 +164,7 @@ begin
     and successful = false
     and created_at > now() - interval '24 hours';
 
-  if not attempt_success and recent_failures >= 7 then
+  if not attempt_success and recent_failures >= 17 then
     locked_until := now() + interval '3 days';
     select u.id into matched_user
     from auth.users u
