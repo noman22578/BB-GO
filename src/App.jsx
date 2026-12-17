@@ -112,6 +112,17 @@ function PostCard({ post, session, onLike }) {
   const [count, setCount] = useState(post.like_count || 0);
   const [saved, setSaved] = useState(false);
   const [actionMessage, setActionMessage] = useState("");
+  const [following, setFollowing] = useState(false);
+
+  useEffect(() => {
+    if (!session || !post.user_id || post.user_id === session.user.id) return;
+    supabase.from("follows")
+      .select("follower_id")
+      .eq("follower_id", session.user.id)
+      .eq("following_id", post.user_id)
+      .maybeSingle()
+      .then(({ data }) => setFollowing(Boolean(data)));
+  }, [post.user_id, session?.user?.id]);
   const [comments, setComments] = useState([]);
   const [comment, setComment] = useState("");
   const [showComments, setShowComments] = useState(false);
@@ -213,6 +224,25 @@ function PostCard({ post, session, onLike }) {
         watched_seconds: watchedSeconds
       });
     }
+
+    async function toggleFollow() {
+      if (!session || post.user_id === session.user.id) return;
+      if (following) {
+        const result = await supabase.from("follows")
+          .delete()
+          .eq("follower_id", session.user.id)
+          .eq("following_id", post.user_id);
+        if (!result.error) setFollowing(false);
+        else setActionMessage(result.error.message);
+      } else {
+        const result = await supabase.from("follows").insert({
+          follower_id: session.user.id,
+          following_id: post.user_id
+        });
+        if (!result.error) setFollowing(true);
+        else setActionMessage(result.error.message);
+      }
+    }
   }
 
   return (
@@ -243,6 +273,11 @@ function PostCard({ post, session, onLike }) {
             {post.profiles?.display_name && <span>{post.profiles.display_name}</span>}
             <small>{new Date(post.created_at).toLocaleString("bn-BD")}</small>
           </div>
+          {session && post.user_id !== session.user.id && (
+            <button type="button" className="follow-button" onClick={toggleFollow}>
+              {following ? "অনফলো" : "ফলো"}
+            </button>
+          )}
         </div>
         {post.caption && <p>{post.caption}</p>}
         <button
@@ -320,6 +355,52 @@ function StoryStrip({ session }) {
     if (!session) {
       setStories([]);
       return;
+    }
+
+    function LeaderboardStrip({ session }) {
+      const [month, setMonth] = useState("");
+      const [viewers, setViewers] = useState([]);
+      const [earners, setEarners] = useState([]);
+
+      useEffect(() => {
+        const now = new Date();
+        const monthValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+        setMonth(monthValue);
+        supabase.from("leaderboard_monthly")
+          .select("category,rank,score,profiles(username,display_name,avatar_url)")
+          .eq("month", monthValue)
+          .order("category")
+          .order("rank")
+          .then(({ data, error }) => {
+            if (error) return;
+            setViewers((data || []).filter((item) => item.category === "viewers"));
+            setEarners((data || []).filter((item) => item.category === "earners"));
+          });
+      }, [session?.user?.id]);
+
+      if (!viewers.length && !earners.length) return null;
+      return (
+        <section className="leaderboard-strip">
+          <h2>মাসিক Leaderboard</h2>
+          {viewers.length > 0 && (
+            <div>
+              <h3>Top 7 Viewers</h3>
+              {viewers.map((item) => (
+                <p key={`v-${item.rank}`}><span>{item.rank}</span>@{item.profiles?.username || "user"} — {item.score}</p>
+              ))}
+            </div>
+          )}
+          {earners.length > 0 && (
+            <div>
+              <h3>Top 7 Earners</h3>
+              {earners.map((item) => (
+                <p key={`e-${item.rank}`}><span>{item.rank}</span>@{item.profiles?.username || "user"} — {item.score}</p>
+              ))}
+            </div>
+          )}
+          <small>{month}</small>
+        </section>
+      );
     }
     supabase.from("stories")
       .select("id,user_id,media_url,media_type,created_at,profiles(username,display_name,avatar_url)")
@@ -756,6 +837,7 @@ function Profile({ session, onOpenAdmin }) {
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState(null);
   const [message, setMessage] = useState("");
+  const [privacyBusy, setPrivacyBusy] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -790,6 +872,23 @@ function Profile({ session, onOpenAdmin }) {
       if (upload.error) {
         setMessage(upload.error.message);
         return;
+      }
+
+      async function requestExport() {
+        setPrivacyBusy(true);
+        const result = await supabase.rpc("request_account_export");
+        setMessage(result.error ? result.error.message : "অ্যাকাউন্ট ডাটা export অনুরোধ করা হয়েছে।");
+        setPrivacyBusy(false);
+      }
+
+      async function requestDeletion() {
+        if (!window.confirm("৩০ দিনের grace period শেষে অ্যাকাউন্ট deletion শুরু হবে। অনুরোধ করবেন?")) return;
+        setPrivacyBusy(true);
+        const result = await supabase.rpc("request_account_deletion", {
+          reason: "User requested account deletion"
+        });
+        setMessage(result.error ? result.error.message : "৩০ দিনের deletion grace period শুরু হয়েছে।");
+        setPrivacyBusy(false);
       }
       avatarUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     }
@@ -831,6 +930,10 @@ function Profile({ session, onOpenAdmin }) {
         <label>প্রোফাইল ছবি<input type="file" accept="image/*" onChange={(event) => setAvatar(event.target.files?.[0] || null)} /></label>
         <button className="primary-button" type="submit">প্রোফাইল সংরক্ষণ</button>
       </form>
+      <div className="privacy-actions">
+        <button type="button" disabled={privacyBusy} onClick={requestExport}>ডাটা export করুন</button>
+        <button type="button" disabled={privacyBusy} onClick={requestDeletion}>অ্যাকাউন্ট deletion অনুরোধ</button>
+      </div>
       <p>{message}</p>
     </section>
   );
@@ -1061,6 +1164,7 @@ export default function App() {
       ) : (
         <>
           {activePage === "home" && <StoryStrip session={session} />}
+          {activePage === "home" && <LeaderboardStrip session={session} />}
           {activePage === "home" && <Feed kind="home" session={session} posts={posts} onLike={toggleLike} />}
           {activePage === "shorts" && <Feed kind="shorts" session={session} posts={posts} onLike={toggleLike} />}
           {activePage === "create" && <CreatePost session={session} onCreated={() => loadPosts(session)} />}

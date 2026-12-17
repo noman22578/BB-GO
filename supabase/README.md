@@ -42,3 +42,19 @@ server-side so account email addresses are not exposed by profile lookup.
 Chat sending and per-post daily comment limits are enforced by database
 functions. Chat rows become unreadable after three hours without a new message;
 expired rows are purged when a new chat for the same pair is created.
+
+Apply the security, analytics, and monetization migration:
+
+`supabase/migrations/20261216140000_security_analytics_monetization.sql`
+
+Secrets may be deployed without adding them to source control:
+
+```sh
+export SUPABASE_PROJECT_REF="<project-ref>"
+export OWNER_ADMIN_EMAIL="<verified-owner-email>"
+export GEMINI_API_KEY="<new-reissued-key>"
+./scripts/configure-supabase-secrets.sh
+```
+
+Revoke any key already exposed publicly before creating or configuring a new
+key. Never commit `.env`, service-role keys, Gemini keys, or owner credentials.
