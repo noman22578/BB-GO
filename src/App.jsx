@@ -14,7 +14,7 @@ import {
   Sparkles,
   UserRound
 } from "lucide-react";
-import { supabase } from "./lib/supabase";
+import { auth, db } from "./firebase";
 
 const navigation = [
   { id: "home", label: "হোম", icon: Home },
@@ -1222,117 +1222,9 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-    let active = true;
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        setLoadError(error.message);
-        setLoading(false);
-        return;
-      }
-      if (!active) return;
-      setSession(data.session);
-      loadPosts(data.session);
-    });
-    const subscription = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return;
-      setSession(nextSession);
-      setPasswordRecovery(_event === "PASSWORD_RECOVERY");
-      setTimeout(() => {
-        if (!active) return;
-        loadPosts(nextSession);
-        if (_event === "SIGNED_IN" && nextSession) {
-          supabase.functions.invoke("owner-bootstrap").then(({ error }) => {
-            const status = error?.context?.status;
-            if (error && status !== 403 && status !== 409) {
-              setLoadError("Owner setup যাচাই করা যায়নি। Supabase Edge Function ও server secrets পরীক্ষা করুন।");
-            }
-          });
-        }
-      }, 0);
-    });
-    return () => {
-      active = false;
-      subscription.data.subscription.unsubscribe();
-    };
-  }, []);
+    
 
-  async function signIn(identifier, password) {
-    const value = identifier.trim();
-    const response = value.includes("@")
-      ? await supabase.functions.invoke("email-login", {
-          body: { email: value, password }
-        })
-      : await supabase.functions.invoke("username-login", {
-          body: { username: value, password }
-        });
-    if (response.error) return { error: response.error };
-    const { access_token, refresh_token } = response.data || {};
-    if (!access_token || !refresh_token) return { error: new Error("লগইন সম্পন্ন হয়নি।") };
-    return supabase.auth.setSession({ access_token, refresh_token });
-  }
-
-  async function signOut() {
-    await supabase.auth.signOut();
-  }
-
-  async function toggleLike(postId, liked) {
-    if (!session) return { error: new Error("লাইক করতে লগইন করুন।") };
-    if (liked) {
-      return supabase.from("post_likes").insert({ post_id: postId, user_id: session.user.id });
-    } else {
-      return supabase.from("post_likes").delete().eq("post_id", postId).eq("user_id", session.user.id);
-    }
-  }
-
-  async function updatePassword(event) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const password = form.get("password");
-    const result = await supabase.auth.updateUser({ password });
-    if (result.error) setLoadError(result.error.message);
-    else {
-      setPasswordRecovery(false);
-      setLoadError("নতুন পাসওয়ার্ড সংরক্ষণ হয়েছে।");
-    }
-  }
-
-  async function openNotifications() {
-    if (!session) {
-      setShowNotifications((value) => !value);
-      return;
-    }
-    setShowNotifications((value) => !value);
-    const result = await supabase.from("notifications")
-      .select("id,type,data,read_at,created_at,profiles:actor_id(username,display_name)")
-      .eq("user_id", session.user.id)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (!result.error) setNotifications(result.data || []);
-  }
-
-  async function markNotificationsRead() {
-    if (!session) return;
-    await supabase.from("notifications")
-      .update({ read_at: new Date().toISOString() })
-      .is("read_at", null)
-      .eq("user_id", session.user.id);
-    setNotifications((items) => items.map((item) => ({ ...item, read_at: item.read_at || new Date().toISOString() })));
-  }
-
-  if (showSplash) {
-    return (
-      <main className="bb-go-splash" aria-label="BB GO চালু হচ্ছে">
-        <img src="./branding/bb-go-logo.png" alt="BB GO" />
-        <h1>BB GO</h1>
-      </main>
-    );
-  }
-
-  if (!supabase) {
+  if (false && !supabase) {
     return (
       <main className="app setup-state">
         <img src="./branding/bb-go-logo.png" alt="BB GO" className="setup-logo" />
@@ -1424,4 +1316,4 @@ export default function App() {
       </nav>
     </main>
   );
-}
+})}
