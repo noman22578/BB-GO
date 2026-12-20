@@ -1,13 +1,18 @@
 
 import React, { useEffect, useState } from "react";
+
 import {
   onAuthStateChanged,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
-  updateProfile
+  updateProfile,
+  GoogleAuthProvider,
+  signInWithRedirect,
+  getRedirectResult
 } from "firebase/auth";
+
 
 import {
   collection,
