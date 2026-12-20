@@ -1116,3 +1116,133 @@ video {
     overflow: auto;
   }
 }
+
+/* BB GO - Login and Signup Interface */
+.auth-screen {
+  min-height: 100vh;
+  min-height: 100svh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: #080808;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 410px;
+  padding: 28px 22px;
+  border: 1px solid #292929;
+  border-radius: 16px;
+  background: #111111;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.3);
+}
+
+.auth-card h1 {
+  margin-bottom: 8px;
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 1px;
+}
+
+.auth-card > p {
+  margin-bottom: 26px;
+  color: #999999;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.auth-card form {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.auth-card form input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 49px;
+  padding: 0 14px;
+  border: 1px solid #303030;
+  border-radius: 10px;
+  outline: none;
+  color: #ffffff;
+  background: #080808;
+  font-size: 15px;
+  transition: border-color 0.2s ease;
+}
+
+.auth-card form input::placeholder {
+  color: #777777;
+}
+
+.auth-card form input:focus {
+  border-color: #777777;
+}
+
+.auth-card .primary-button {
+  width: 100%;
+  min-height: 49px;
+  margin-top: 4px;
+  border: 1px solid #ffffff;
+  border-radius: 10px;
+  color: #080808;
+  background: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-card .primary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.auth-actions button {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #303030;
+  border-radius: 9px;
+  color: #dddddd;
+  background: #171717;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.auth-actions button:hover {
+  border-color: #777777;
+  background: #202020;
+}
+
+.auth-card [role="alert"] {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #383838;
+  border-radius: 8px;
+  color: #dddddd;
+  background: #171717;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .auth-screen {
+    padding: 18px 14px;
+  }
+
+  .auth-card {
+    padding: 24px 18px;
+  }
+}
