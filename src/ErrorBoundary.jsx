@@ -1,29 +1,9 @@
 import React from "react";
-
 export default class ErrorBoundary extends React.Component {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error, info) {
-    console.error("Application rendering failed", error, info.componentStack);
-  }
-
+  constructor(props) { super(props); this.state = { error: null }; }
+  componentDidCatch(error) { this.setState({ error }); }
   render() {
-    if (this.state.hasError) {
-      return (
-        <main className="app-error" role="alert">
-          <h1>অ্যাপটি লোড করা যায়নি</h1>
-          <p>আবার চেষ্টা করুন। সমস্যা থাকলে পৃষ্ঠাটি রিফ্রেশ করুন।</p>
-          <button type="button" onClick={() => window.location.reload()}>
-            রিফ্রেশ
-          </button>
-        </main>
-      );
-    }
-
+    if (this.state.error) return <pre style={{padding:20,color:"#ff6b6b",background:"#111",whiteSpace:"pre-wrap"}}>{String(this.state.error?.stack || this.state.error)}</pre>;
     return this.props.children;
   }
 }
