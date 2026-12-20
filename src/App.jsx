@@ -1222,19 +1222,10 @@ export default function App() {
     setLoading(false);
   }
 
-  useEffect(() => {
+ 
     
 
-  if (false && !supabase) {
-    return (
-      <main className="app setup-state">
-        <img src="./branding/bb-go-logo.png" alt="BB GO" className="setup-logo" />
-        <h1>BB GO</h1>
-        <p>রিয়েল ডাটাবেস চালু করা বাকি আছে। Supabase-এর URL ও public key environment variable হিসেবে দিন।</p>
-        <code>VITE_SUPABASE_URL<br />VITE_SUPABASE_ANON_KEY</code>
-      </main>
-    );
-  }
+  
 
   return (
     <main className="app">
@@ -1317,4 +1308,4 @@ export default function App() {
       </nav>
     </main>
   );
-})}
+}
