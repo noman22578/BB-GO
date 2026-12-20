@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -26,7 +25,6 @@ service cloud.firestore {
     match /usernames/{username} {
       allow get: if signedIn();
       allow list: if false;
-
       allow create: if signedIn()
         && validUsername(username)
         && request.resource.data.keys().hasOnly([
@@ -38,14 +36,12 @@ service cloud.firestore {
         && getAfter(
           /databases/$(database)/documents/profiles/$(request.auth.uid)
         ).data.username == username;
-
       allow update, delete: if false;
     }
 
     // PROFILES
     match /profiles/{uid} {
       allow read: if signedIn();
-
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'uid', 'username', 'displayName', 'bio',
@@ -64,7 +60,6 @@ service cloud.firestore {
         && getAfter(
           /databases/$(database)/documents/usernames/$(request.resource.data.username)
         ).data.uid == uid;
-
       allow update: if isOwner(uid)
         && request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly(['displayName', 'bio'])
@@ -79,7 +74,6 @@ service cloud.firestore {
     // POSTS
     match /posts/{postId} {
       allow read: if signedIn();
-
       allow create: if signedIn()
         && ownsProfile(request.auth.uid)
         && request.resource.data.keys().hasOnly([
@@ -96,7 +90,6 @@ service cloud.firestore {
         && request.resource.data.mediaType in ['', 'video', 'image']
         && request.resource.data.likesCount == 0
         && request.resource.data.createdAt == request.time;
-
       allow update: if signedIn()
         && request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly(['likesCount'])
@@ -123,7 +116,6 @@ service cloud.firestore {
             )
           )
         );
-
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid;
 
@@ -143,7 +135,6 @@ service cloud.firestore {
       // COMMENTS
       match /comments/{commentId} {
         allow read: if signedIn();
-
         allow create: if signedIn()
           && ownsProfile(request.auth.uid)
           && request.resource.data.keys().hasOnly([
@@ -156,7 +147,6 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000
           && request.resource.data.createdAt == request.time;
-
         allow update, delete: if false;
       }
     }
@@ -165,7 +155,6 @@ service cloud.firestore {
     match /conversations/{conversationId} {
       allow read: if signedIn()
         && request.auth.uid in resource.data.participants;
-
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'participants', 'updatedAt'
@@ -174,7 +163,6 @@ service cloud.firestore {
         && request.resource.data.participants.size() == 2
         && request.auth.uid in request.resource.data.participants
         && request.resource.data.updatedAt == request.time;
-
       allow update: if signedIn()
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants == resource.data.participants
@@ -194,7 +182,6 @@ service cloud.firestore {
         }
 
         allow read: if isParticipant();
-
         allow create: if isParticipant()
           && request.resource.data.keys().hasOnly([
             'senderId', 'text', 'createdAt'
