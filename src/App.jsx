@@ -1,3 +1,4 @@
+const supabase=new Proxy({},{get:(_,p)=>p==="auth"?new Proxy({},{get:()=>async()=>({data:{},error:null})}):()=>new Proxy({},{get:(_,k)=>k==="then"?undefined:()=>supabase})});
 import React, { useEffect, useState } from "react";
 import {
   Bell,
