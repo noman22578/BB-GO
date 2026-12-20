@@ -80,11 +80,15 @@ function errorMessage(error) {
     "auth/too-many-requests": "অনেকবার চেষ্টা হয়েছে। পরে আবার চেষ্টা করুন।",
     "auth/network-request-failed": "ইন্টারনেট সংযোগ পরীক্ষা করুন।",
     "permission-denied": "ডেটাবেস অনুমতি নেই। Firestore Security Rules পরীক্ষা করুন।",
-    "unavailable": "সার্ভার পাওয়া যাচ্ছে না। পরে চেষ্টা করুন।"
-  };
-
-  return messages[error?.code] || error?.message || "অজানা সমস্যা হয়েছে।";
+    "unavailable": "সার্ভার পাওয়া যাচ্ছে না। পনা সমস্যা হয়েছে।";
 }
+
+
+
+
+
+
+
 
 function AuthPanel() {
   const [mode, setMode] = useState("login");
@@ -94,6 +98,26 @@ function AuthPanel() {
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+
+   function AuthPanel() {
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    getRedirectResult(auth).catch((error) => {
+      setMessage(errorMessage(error));
+    });
+  }, []);
 
   async function submit(event) {
     event.preventDefault();
@@ -112,7 +136,9 @@ function AuthPanel() {
 
       if (mode === "signup") {
         if (!USERNAME_PATTERN.test(cleanUsername)) {
-          throw new Error("ইউজারনেম ৩-২৪ অক্ষরের হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা ও _ ব্যবহার করুন।");
+          throw new Error(
+            "ইউজারনেম ৩-২৪ অক্ষরের হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা ও _ ব্যবহার করুন।"
+          );
         }
 
         const credential = await createUserWithEmailAndPassword(
@@ -125,7 +151,6 @@ function AuthPanel() {
           await runTransaction(db, async (transaction) => {
             const usernameRef = doc(db, "usernames", cleanUsername);
             const profileRef = doc(db, "profiles", credential.user.uid);
-
             const existing = await transaction.get(usernameRef);
 
             if (existing.exists()) {
@@ -169,13 +194,57 @@ function AuthPanel() {
     }
   }
 
+  async function googleLogin() {
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithRedirect(auth, provider);
+    } catch (error) {
+      setMessage(errorMessage(error));
+      setBusy(false);
+    }
+  }
+
+  function changeMode(nextMode) {
+    setMode(nextMode);
+    setMessage("");
+    setPassword("");
+  }
+
   return (
     <main className="auth-screen">
       <section className="auth-card">
-        <h1>BB GO</h1>
-        <p>আপনার ভিডিও ও সামাজিক প্ল্যাটফর্ম</p>
+        <header className="auth-heading">
+          <h1>
+            Welcome to <span>BB GO</span>
+          </h1>
+          <p>Sign in to continue or create a new account</p>
+          <div className="auth-heading-line" />
+        </header>
 
-        <form onSubmit={submit}>
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={mode === "login" || mode === "reset" ? "active" : ""}
+            onClick={() => changeMode("login")}
+          >
+            <span className="auth-tab-icon">●</span>
+            Login
+          </button>
+
+          <button
+            type="button"
+            className={mode === "signup" ? "active" : ""}
+            onClick={() => changeMode("signup")}
+          >
+            <span className="auth-tab-plus">＋</span>
+            Sign Up
+          </button>
+        </div>
+
+        <form className="auth-form" onSubmit={submit}>
           {mode === "signup" && (
             <>
               <input
@@ -184,14 +253,16 @@ function AuthPanel() {
                 maxLength={24}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="ইউনিক ইউজারনেম"
+                placeholder="Unique Username"
+                autoComplete="username"
               />
 
               <input
                 maxLength={60}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="আপনার নাম"
+                placeholder="Your Name"
+                autoComplete="name"
               />
             </>
           )}
@@ -202,7 +273,7 @@ function AuthPanel() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="ইমেইল"
+            placeholder="Email Address"
           />
 
           {mode !== "reset" && (
@@ -210,45 +281,77 @@ function AuthPanel() {
               type="password"
               required
               minLength={6}
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              autoComplete={
+                mode === "signup" ? "new-password" : "current-password"
+              }
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="পাসওয়ার্ড"
+              placeholder="Password"
             />
           )}
 
           <button className="primary-button" disabled={busy}>
-            {busy ? "অপেক্ষা করুন..." :
-              mode === "signup" ? "অ্যাকাউন্ট তৈরি করুন" :
-              mode === "reset" ? "রিসেট লিংক পাঠান" : "লগইন"}
+            {busy
+              ? "Please wait..."
+              : mode === "signup"
+                ? "Create Account"
+                : mode === "reset"
+                  ? "Send Reset Link"
+                  : "➜  Login"}
           </button>
         </form>
 
-        {message && <p role="alert">{message}</p>}
+        {mode === "login" && (
+          <>
+            <div className="auth-divider"><span>OR</span></div>
 
-        <div className="auth-actions">
-          <button type="button" onClick={() => {
-            setMode(mode === "login" ? "signup" : "login");
-            setMessage("");
-          }}>
-            {mode === "login" ? "নতুন অ্যাকাউন্ট তৈরি করুন" : "লগইনে ফিরে যান"}
+            <button
+              type="button"
+              className="google-login-button"
+              onClick={googleLogin}
+              disabled={busy}
+            >
+              <span className="google-g">G</span>
+              Continue with Google
+            </button>
+
+            <button
+              type="button"
+              className="forgot-password"
+              onClick={() => changeMode("reset")}
+            >
+              Forgot Password?
+            </button>
+
+            <p className="auth-bottom-text">
+              Don’t have an account?
+              <button type="button" onClick={() => changeMode("signup")}>
+                Create Account
+              </button>
+            </p>
+          </>
+        )}
+
+        {mode === "signup" && (
+          <p className="auth-bottom-text">
+            Already have an account?
+            <button type="button" onClick={() => changeMode("login")}>
+              Login
+            </button>
+          </p>
+        )}
+
+        {mode === "reset" && (
+          <button
+            type="button"
+            className="forgot-password"
+            onClick={() => changeMode("login")}
+          >
+            Back to Login
           </button>
+        )}
 
-          {mode === "login" && (
-            <button type="button" onClick={() => {
-              setMode("reset");
-              setMessage("");
-            }}>
-              পাসওয়ার্ড ভুলে গেছেন?
-            </button>
-          )}
-
-          {mode === "reset" && (
-            <button type="button" onClick={() => setMode("login")}>
-              লগইনে ফিরে যান
-            </button>
-          )}
-        </div>
+        {message && <p className="auth-message" role="alert">{message}</p>}
       </section>
     </main>
   );
