@@ -193,6 +193,7 @@ function PostCard({ post, session, onLike }) {
       }]);
       setComment("");
     }
+  }
 
     async function toggleSave() {
       if (!session) return;
@@ -274,7 +275,6 @@ function PostCard({ post, session, onLike }) {
         else setActionMessage(result.error.message);
       }
     }
-  }
 
   return (
     <article className="post-card">

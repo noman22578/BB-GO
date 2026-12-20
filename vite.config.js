@@ -35,6 +35,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        mode: "development",
         navigateFallback: "./index.html",
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"]
       }
