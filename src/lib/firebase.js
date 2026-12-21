@@ -4,7 +4,7 @@ import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDYQK4LecaBVsCmXhG1T6kdkETiu6A0ADyQ",
+  apiKey: "AIzaSyDQK4LecaBVsCmXhG1T6kdkETiu6A0ADyQ",
   authDomain: "bb-go1.firebaseapp.com",
   projectId: "bb-go1",
   storageBucket: "bb-go1.firebasestorage.app",
