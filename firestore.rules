@@ -232,7 +232,7 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
 
-      allow create: if activeUser()
+      allow create: if signedIn()
         && validUsername(username)
         && request.resource.data.keys().hasOnly([
           'uid',
