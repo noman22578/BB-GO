@@ -259,7 +259,11 @@ function formatDate(value) {
 }
 
 function errorMessage(error) {
-  const code = error?.code || "";
+  console.error("BB GO AUTH ERROR:", error);
+
+  const code = error?.code || "unknown";
+  const message = error?.message || "কোনো বিস্তারিত পাওয়া যায়নি";
+
   const messages = {
     "auth/invalid-email": "ইমেইল ঠিক নয়।",
     "auth/user-not-found": "এই অ্যাকাউন্ট পাওয়া যায়নি।",
@@ -269,15 +273,13 @@ function errorMessage(error) {
     "auth/weak-password": "কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।",
     "auth/too-many-requests": "অনেকবার চেষ্টা হয়েছে। পরে আবার চেষ্টা করুন।",
     "auth/network-request-failed": "ইন্টারনেট সংযোগ পরীক্ষা করুন।",
-    "auth/popup-blocked": "ব্রাউজার রিডাইরেক্ট বন্ধ করেছে। আবার চেষ্টা করুন।",
-    "auth/unauthorized-domain": "Firebase Authentication-এ এই ডোমেইন অনুমোদন করতে হবে।",
-    "permission-denied": "Firestore অনুমতি দেয়নি। Firestore Rules পরীক্ষা করতে হবে।",
-    unavailable: "সার্ভার পাওয়া যাচ্ছে না। ইন্টারনেট পরীক্ষা করুন।"
+    "auth/unauthorized-domain": "Firebase-এ এই ডোমেইন অনুমোদন করতে হবে।",
+    "auth/popup-blocked": "Google লগইন চালু করা যায়নি। আবার চেষ্টা করুন।",
+    "permission-denied": "Firestore Rules অনুমতি দেয়নি।",
+    "unavailable": "Firebase সার্ভার পাওয়া যাচ্ছে না।"
   };
 
-  if (messages[code]) return messages[code];
-  if (error?.message && !code) return error.message;
-  return "কাজটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।";
+  return `${messages[code] || "সমস্যা হয়েছে।"} [${code}] ${message}`;
 }
 
 function AuthPanel() {
