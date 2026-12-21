@@ -69,12 +69,6 @@ const MAX_COMMENT = 1000;
 const MAX_MESSAGE = 4000;
 
 const navigation = [
-  { id: "home", label: "হোম", icon: Home },
-  { id: "shorts", label: "শর্টস", icon: Clapperboard },
-  { id: "create", label: "তৈরি", icon: PlusSquare },
-  { id: "chat", label: "চ্যাট", icon: MessageCircle },
-  { id: "profile", label: "প্রোফাইল", icon: UserRound }
-];
 
 const AUTH_STYLES = `
 .auth-screen {
