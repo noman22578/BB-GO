@@ -1577,22 +1577,15 @@ export default function App() {
 
       {activePage === "profile" && <Profile user={user} />}
 
-      {activePage === "notifications" && <Notifications user={user} />}
+      {activePage === "notifications" && <Notifications
 
-      <nav className="bottom-navigation">
-        {navigation.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={activePage === id ? "nav-item active" : "nav-item"}
-            onClick={() => setActivePage(id)}
-            aria-current={activePage === id ? "page" : undefined}
-          >
-            <Icon size={22} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+
+
+
+ user={uh
+
+
+
     </main>
   );
 }
