@@ -68,8 +68,6 @@ const MAX_POST_TEXT = 2000;
 const MAX_COMMENT = 1000;
 const MAX_MESSAGE = 4000;
 
-const navigation = [
-
 const AUTH_STYLES = `
 .auth-screen {
   position:relative; isolation:isolate; overflow:hidden;
