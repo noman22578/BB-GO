@@ -61,6 +61,7 @@ import {
 } from "lucide-react";
 
 import { auth, db } from "./firebase";
+import BottomNavigation from "./components/BottomNavigation";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,24}$/;
 const MAX_POST_TEXT = 2000;
