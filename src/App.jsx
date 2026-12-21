@@ -1577,14 +1577,14 @@ export default function App() {
 
       {activePage === "profile" && <Profile user={user} />}
 
-      {activePage === "notifications" && <Notifications
+            {activePage === "notifications" && (
+        <Notifications user={user} />
+      )}
 
-
-
-
- user={uh
-
-
+      <BottomNavigation
+        activePage={activePage}
+        onNavigate={setActivePage}
+      />
 
     </main>
   );
